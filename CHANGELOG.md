@@ -1,0 +1,33 @@
+# Histórico de Versões (Changelog)
+
+Todas as mudanças relevantes deste projeto são documentadas neste arquivo em português, seguindo Versionamento Semântico (SemVer).
+
+---
+
+## [0.2.0] - 2026-12-15
+
+### Segurança e Autenticação
+- Adicionado módulo de autenticação stateless (`backend/app/modules/auth/`) baseado na biblioteca padrão do Python (`PBKDF2-HMAC-SHA256`, cookies `HttpOnly` assinados com HMAC-SHA256 e proteção contra força bruta por janela deslizante).
+- Criado mecanismo *fail-closed* para produção (`ORGANIZZE_ENV=production`): a aplicação impede inicialização caso `ORGANIZZE_SECRET_KEY` ou as credenciais administrativas estejam ausentes ou fracas.
+- Protegidas todas as rotas de negócio e backups (`/api/accounts`, `/api/categories`, `/api/transactions`, `/api/analytics`, `/api/dashboards`, `/api/backups`) mantendo públicas apenas `/api/health` e `/api/auth/*`.
+- Adicionada tela de login no frontend (`LoginView.vue`), controle de sessão no `authStore.ts`, tratamento automático de expiração (`401`) no cliente HTTP e ação de encerrar sessão no shell.
+
+### Implantação e Infraestrutura
+- Criado `Dockerfile` multi-stage (build Node do frontend + runtime Python 3.12 com `uv`), `.dockerignore`, `.env.example` e `scripts/docker_entrypoint.py` com ajuste automático de permissões do volume `/app/data` e worker único (`--workers 1`) para consistência do SQLite WAL.
+- Atualizado `Settings` para aceitar `ORGANIZZE_CORS_ORIGINS` como texto separado por vírgula ou array JSON.
+- Documentado [ADR-002](./docs/architecture/ADR-002-deploy-coolify-e-autenticacao.md), guia [DEPLOY-COOLIFY-CLOUDFLARE.md](./docs/DEPLOY-COOLIFY-CLOUDFLARE.md) e atualizadas as regras em [.agents/rules/arquitetura-sistema-financeiro.md](./.agents/rules/arquitetura-sistema-financeiro.md).
+
+---
+
+## [0.1.0] - 2026-12-14
+
+### Fundação, Backend e Banco Local
+- Criada arquitetura em monólito modular com FastAPI, SQLAlchemy 2.0, Pydantic v2 e Alembic sobre SQLite em modo WAL (`PRAGMA foreign_keys=ON`).
+- Implementados módulos de **Contas**, **Categorias/Subcategorias**, **Lançamentos**, **Transferências atômicas** e **Backups a quente** com validação `PRAGMA integrity_check`, SHA-256 e snapshot preventivo `pre_restore`.
+- Criado motor analítico extensível (`MetricRegistry`) com 10 métricas e endpoints de execução individual por widget e pré-visualização ao vivo.
+- Implementados testes de integração e integridade no backend (`pytest` + `ruff`).
+
+### Frontend e Experiência Zero-Config
+- Criada interface em Vue 3, TypeScript, Pinia, Tailwind CSS, Apache ECharts e GridStack.js com múltiplos dashboards, Modo Travado/Edição, filtros globais e individuais, e construtor visual de widgets.
+- Aplicada identidade visual clara **Papel Mineral Editorial** ([DESIGN.md](./docs/DESIGN.md)) com tipografia local (`Manrope` e `Geist Mono Variable`), logo vetorial `AT` (`ArtechneLogo.vue`) e textura granulada sutil.
+- Criado inicializador Windows de 1 clique (`iniciar.bat` + `scripts/bootstrap.ps1`) e modo de desenvolvimento (`dev.bat`).
