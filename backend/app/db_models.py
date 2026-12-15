@@ -1,0 +1,14 @@
+"""Registro central de todos os modelos ORM para descoberta do Alembic."""
+
+from app.modules.accounts.models import Account
+from app.modules.categories.models import Category
+from app.modules.dashboards.models import Dashboard, DashboardWidget
+from app.modules.transactions.models import Transaction
+
+__all__ = [
+    "Account",
+    "Category",
+    "Dashboard",
+    "DashboardWidget",
+    "Transaction",
+]
