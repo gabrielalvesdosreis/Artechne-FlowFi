@@ -1,0 +1,63 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    color-scheme: light;
+    --bg-canvas: #F4F5F7;
+    --bg-surface: #FFFFFF;
+    --bg-sidebar: #FAFBFD;
+    --bg-subtle: #ECEDF1;
+    --bg-hover: #E4E7EE;
+    --border-hairline: #DFE3EA;
+    --text-primary: #12151C;
+    --text-secondary: #596070;
+    --text-muted: #7B8292;
+    --accent-primary: #1C3294;
+    --accent-hover: #142573;
+    --accent-soft: rgba(28, 50, 148, 0.08);
+    --brand-secondary: #371A86;
+    --positive: #157A4B;
+    --negative: #B93131;
+  }
+
+  body {
+    font-family: 'Manrope', ui-sans-serif, system-ui, sans-serif;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-feature-settings: "cv02", "cv03", "cv04";
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+  }
+}
+
+.font-mono-num {
+  font-family: 'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.surface-card {
+  background-color: var(--bg-surface);
+  border: 1px solid rgba(18, 21, 28, 0.07);
+  box-shadow:
+    0 1px 2px rgba(18, 21, 28, 0.04),
+    0 6px 16px rgba(18, 21, 28, 0.03);
+}
+
+.canvas-grain {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.045'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

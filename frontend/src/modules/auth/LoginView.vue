@@ -1,0 +1,88 @@
+<script setup lang="ts">
+import { Lock } from '@lucide/vue'
+import { ref } from 'vue'
+import ArtechneLogo from '@/shared/components/ArtechneLogo.vue'
+import { useAuthStore } from './authStore'
+
+const authStore = useAuthStore()
+const username = ref('')
+const password = ref('')
+
+async function submit() {
+  if (!username.value.trim() || !password.value) return
+  await authStore.login(username.value.trim(), password.value)
+}
+</script>
+
+<template>
+  <main
+    class="relative flex min-h-dvh items-center justify-center bg-[#F4F5F7] px-4 py-10 text-[#12151C]"
+  >
+    <div aria-hidden="true" class="canvas-grain pointer-events-none fixed inset-0 z-0" />
+
+    <section
+      class="surface-card relative z-10 w-full max-w-sm rounded-2xl p-6 sm:p-7"
+      aria-labelledby="login-heading"
+    >
+      <div class="flex items-center gap-3 border-b border-[#ECEDF1] pb-5">
+        <ArtechneLogo variant="duotone" size-class="h-8 w-10 shrink-0" />
+        <div class="leading-tight">
+          <h1 id="login-heading" class="text-base font-bold tracking-tight text-[#12151C]">
+            Artechne Organizze
+          </h1>
+          <p class="mt-0.5 text-xs text-[#596070]">Acesso privado ao painel financeiro</p>
+        </div>
+      </div>
+
+      <form class="mt-5 space-y-4" @submit.prevent="submit">
+        <div
+          v-if="authStore.error"
+          role="alert"
+          class="rounded-lg border border-[#B93131]/25 bg-[#FEF2F2] px-3.5 py-2.5 text-xs font-medium text-[#B93131]"
+        >
+          {{ authStore.error }}
+        </div>
+
+        <div>
+          <label for="login-user" class="block text-xs font-semibold text-[#12151C]">
+            Usuário
+          </label>
+          <input
+            id="login-user"
+            v-model="username"
+            type="text"
+            autocomplete="username"
+            required
+            autofocus
+            placeholder="admin"
+            class="mt-1.5 w-full rounded-lg border border-[#DFE3EA] bg-white px-3 py-2 text-sm text-[#12151C] placeholder-[#7B8292] focus:border-[#1C3294] focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label for="login-pass" class="block text-xs font-semibold text-[#12151C]">
+            Senha
+          </label>
+          <input
+            id="login-pass"
+            v-model="password"
+            type="password"
+            autocomplete="current-password"
+            required
+            placeholder="••••••••••••"
+            class="mt-1.5 w-full rounded-lg border border-[#DFE3EA] bg-white px-3 py-2 text-sm text-[#12151C] placeholder-[#7B8292] focus:border-[#1C3294] focus:outline-none"
+          />
+        </div>
+
+        <button
+          type="submit"
+          :disabled="authStore.loading"
+          class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#1C3294] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#142573] disabled:opacity-50"
+        >
+          <Lock class="h-4 w-4" :stroke-width="1.8" />
+          {{ authStore.loading ? 'Validando acesso...' : 'Entrar no painel' }}
+        </button>
+      </form>
+    </section>
+  </main>
+</template>
