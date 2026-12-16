@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="72 104 370 304" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="48 48 416 416" fill="none">
+  <rect x="48" y="48" width="416" height="416" rx="92" fill="#FFFFFF" />
+  <rect x="52" y="52" width="408" height="408" rx="88" stroke="#DFE3EA" stroke-width="6" />
   <path fill="#1C3294" fill-rule="evenodd" d="
     M 234 134
     L 285 220

@@ -65,3 +65,12 @@ Adicione as variáveis abaixo na aba **Environment Variables** (marque os segred
 1. Confirme nos logs do Coolify que as migrações Alembic rodaram e o healthcheck retornou `HTTP 200` em `/api/health`.
 2. Acesse `https://organizze.netclouddev.net` e valide que a tela de login **Artechne Organizze** é exibida e nenhuma rota `/api/accounts` ou `/api/backups` responde sem autenticação (`HTTP 401`).
 3. Após entrar, crie um backup de teste na aba **Backups** e execute um **Redeploy** no Coolify para validar que os dados e snapshots permanecem intactos no volume `/app/data`.
+
+---
+
+## 5. Opcional — Indexação no Google Search
+
+Se desejar que a página pública de apresentação/login apareça ao pesquisar `"Artechne Organizze"` no Google (mantendo todas as rotas `/api/*` bloqueadas por login):
+1. No Coolify, em **Domains**, mude **Search engine indexing** de `Noindex` para **`Indexable`** (remove o cabeçalho `X-Robots-Tag: noindex`).
+2. Acesse o **Google Search Console**, adicione a propriedade do domínio (`netclouddev.net` via registro TXT no Cloudflare, ou `https://organizze.netclouddev.net`).
+3. Envie o sitemap `https://organizze.netclouddev.net/sitemap.xml` e utilize **Inspeção de URL -> Solicitar indexação** na URL principal.

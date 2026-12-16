@@ -68,6 +68,7 @@ def test_spa_mount_serves_frontend_while_preserving_api_404(tmp_path: Path) -> N
     (dist_dir / "index.html").write_text(
         "<html><body>Organizze SPA</body></html>", encoding="utf-8"
     )
+    (dist_dir / "robots.txt").write_text("User-agent: *\nAllow: /\n", encoding="utf-8")
 
     settings = Settings(
         database_path=tmp_path / "data" / "finance.db",
@@ -78,6 +79,10 @@ def test_spa_mount_serves_frontend_while_preserving_api_404(tmp_path: Path) -> N
         home = spa_client.get("/")
         assert home.status_code == 200
         assert "Organizze SPA" in home.text
+
+        robots = spa_client.get("/robots.txt")
+        assert robots.status_code == 200
+        assert "User-agent: *" in robots.text
 
         missing_api = spa_client.get("/api/inexistente")
         assert missing_api.status_code == 404

@@ -16,7 +16,7 @@ async function submit() {
 
 <template>
   <main
-    class="relative flex min-h-dvh items-center justify-center bg-[#F4F5F7] px-4 py-10 text-[#12151C]"
+    class="relative flex min-h-dvh flex-col items-center justify-center bg-[#F4F5F7] px-4 py-10 text-[#12151C]"
   >
     <div aria-hidden="true" class="canvas-grain pointer-events-none fixed inset-0 z-0" />
 
@@ -84,5 +84,10 @@ async function submit() {
         </button>
       </form>
     </section>
+
+    <footer class="relative z-10 mt-5 max-w-sm text-center text-xs leading-relaxed text-[#596070]">
+      Artechne Organizze: gestão financeira pessoal privada da Artechne para controle de contas,
+      lançamentos, dashboards personalizáveis e backups locais.
+    </footer>
   </main>
 </template>

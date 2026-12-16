@@ -4,6 +4,15 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo em p
 
 ---
 
+## [0.2.1] - 2026-12-16
+
+### Identidade Visual, Favicons e SEO
+- Atualizado `favicon.svg` quadrado com selo mineral claro (`#FFFFFF`) para legibilidade em abas escuras e resultados do Google Search.
+- Gerados ícones multi-resolução (`favicon-48x48.png`, `favicon-96x96.png`, `favicon-192x192.png`, `apple-touch-icon.png`, `favicon.ico`) e imagem de compartilhamento Open Graph (`og-artechne-organizze.png`, `1200x630`).
+- Adicionados `site.webmanifest`, `robots.txt`, `sitemap.xml`, meta tags Open Graph/Twitter, link canônico, JSON-LD (`WebSite` e `SoftwareApplication`) em `frontend/index.html` e resumo institucional semântico na tela de login (`LoginView.vue`).
+
+---
+
 ## [0.2.0] - 2026-12-15
 
 ### Segurança e Autenticação
