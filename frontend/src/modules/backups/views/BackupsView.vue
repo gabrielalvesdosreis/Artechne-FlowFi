@@ -16,6 +16,7 @@ import { useFinanceStore } from '@/modules/finance/stores/financeStore'
 import { backupsApi } from '../api'
 import type { BackupInfo } from '../types'
 
+const props = withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
 const financeStore = useFinanceStore()
 
 const backups = ref<BackupInfo[]>([])
@@ -151,7 +152,7 @@ onMounted(() => {
 
 <template>
   <div class="space-y-6">
-    <div class="border-b border-[#DFE3EA] pb-4">
+    <div v-if="!props.embedded" class="border-b border-[#DFE3EA] pb-4">
       <h1 class="text-2xl font-bold tracking-tight text-[#12151C]">Backups e Restauração</h1>
       <p class="mt-1 text-sm text-[#596070]">
         Snapshots consistentes do SQLite salvos localmente em <code class="font-mono-num">data/backups/</code> com validação de integridade.

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import {
   Check,
   Copy,
@@ -13,6 +13,7 @@ import {
 import BaseModal from '@/shared/components/BaseModal.vue'
 import EmptyState from '@/shared/components/EmptyState.vue'
 import { ApiError } from '@/shared/api/client'
+import { useWorkspaceStore } from '@/app/stores/workspaceStore'
 import { useFinanceStore } from '@/modules/finance/stores/financeStore'
 import { analyticsApi, dashboardsApi } from '../api'
 import WidgetEditorModal from '../editor/WidgetEditorModal.vue'
@@ -27,6 +28,7 @@ import {
 } from '../types'
 
 const financeStore = useFinanceStore()
+const workspaceStore = useWorkspaceStore()
 
 const dashboards = ref<Dashboard[]>([])
 const activeDashboardId = ref<number | null>(null)
@@ -240,6 +242,13 @@ async function handleDeleteDashboard() {
     errorMessage.value = err instanceof ApiError ? err.message : 'Erro ao excluir painel.'
   }
 }
+
+watch(
+  () => workspaceStore.dataVersion,
+  () => {
+    globalFilterVersion.value += 1
+  },
+)
 
 onMounted(() => {
   void loadInitial()

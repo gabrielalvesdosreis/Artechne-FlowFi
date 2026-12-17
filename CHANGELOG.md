@@ -4,6 +4,17 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo em p
 
 ---
 
+## [0.3.0] - 2026-12-17
+
+### Workspace em Página Única e Planejamento Financeiro (Fase 6)
+- Substituída a barra lateral esquerda por cabeçalho horizontal compacto com abas em página única (`Visão Geral`, `Salário, Gastos & Previsão`, `Lançamentos`) e gavetas deslizantes (`BaseDrawer`) para `Contas`, `Categorias` e `Backups`.
+- Adicionada migração Alembic `0003` (`salary_profiles`, `external_revenues`, `monthly_commitments` e vínculo opcional `commitment_id`/`billing_month` em `transactions`).
+- Implementado módulo `backend/app/modules/planning/` com cadastro de salário e regra de recebimento (dia fixo, N-ésimo dia útil ou manual em aberto), faturamentos externos, gastos mensais (valor, dia do desconto, fixo/variável, boleto/débito vs. cartão de crédito) e cálculo de reserva ao receber o salário sem dupla contagem.
+- Criada paleta completa de 18 cores nomeadas + seletor livre (`ColorPalettePicker.vue`) reutilizada em gastos mensais, contas e categorias, preservando cores distintas por gasto e cartão nos gráficos.
+- Registradas 4 novas métricas no `MetricRegistry`: `salary_allocation_kpi`, `salary_allocation_breakdown`, `commitments_by_group` e `investment_forecast_series`.
+
+---
+
 ## [0.2.1] - 2026-12-16
 
 ### Identidade Visual, Favicons e SEO

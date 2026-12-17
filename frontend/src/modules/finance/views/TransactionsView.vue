@@ -4,6 +4,8 @@ import { ArrowLeftRight, Pencil, Plus, ReceiptText, RotateCcw, Search, Trash2 } 
 import EmptyState from '@/shared/components/EmptyState.vue'
 import { ApiError } from '@/shared/api/client'
 import { formatCentsToBRL, formatDateBR } from '@/shared/utils/money'
+import { useWorkspaceStore } from '@/app/stores/workspaceStore'
+import { usePlanningStore } from '@/modules/planning/planningStore'
 import { transactionsApi } from '../api'
 import TransactionFormModal from '../components/TransactionFormModal.vue'
 import TransferFormModal from '../components/TransferFormModal.vue'
@@ -11,6 +13,8 @@ import { useFinanceStore } from '../stores/financeStore'
 import type { Transaction, TransactionStatus, TransactionType } from '../types'
 
 const financeStore = useFinanceStore()
+const workspaceStore = useWorkspaceStore()
+const planningStore = usePlanningStore()
 
 const transactions = ref<Transaction[]>([])
 const total = ref(0)
@@ -96,7 +100,12 @@ function openEdit(tx: Transaction) {
 }
 
 async function handleSaved() {
-  await Promise.all([loadTransactions(), financeStore.refreshAccounts(true)])
+  await Promise.all([
+    loadTransactions(),
+    financeStore.refreshAccounts(true),
+    planningStore.refreshAll(),
+  ])
+  workspaceStore.notifyDataChanged()
 }
 
 async function toggleStatus(tx: Transaction) {
@@ -278,13 +287,14 @@ onMounted(async () => {
           <Plus class="h-4 w-4" :stroke-width="2" />
           Registrar lançamento
         </button>
-        <RouterLink
+        <button
           v-else
-          to="/contas"
+          type="button"
           class="inline-flex items-center gap-2 rounded-lg bg-[#1C3294] px-4 py-2 text-sm font-semibold text-white hover:bg-[#142573]"
+          @click="workspaceStore.openDrawer('accounts')"
         >
           Criar primeira conta
-        </RouterLink>
+        </button>
       </template>
     </EmptyState>
 

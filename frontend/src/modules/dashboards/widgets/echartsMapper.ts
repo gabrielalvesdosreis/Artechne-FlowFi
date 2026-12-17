@@ -69,10 +69,10 @@ function buildBreakdownOption(result: BreakdownResult, visual: VisualConfig): EC
         ? {
             bottom: 0,
             left: 'center',
-            type: result.items.length > 6 ? 'scroll' : 'plain',
+            type: result.items.length > 10 ? 'scroll' : 'plain',
             itemWidth: 10,
             itemHeight: 8,
-            itemGap: 12,
+            itemGap: 10,
             icon: 'roundRect',
             textStyle: {
               color: '#596070',
@@ -85,7 +85,10 @@ function buildBreakdownOption(result: BreakdownResult, visual: VisualConfig): EC
         {
           type: 'pie',
           radius: isDonut ? ['48%', '76%'] : ['0%', '76%'],
-          center: ['50%', visual.show_legend ? '41%' : '50%'],
+          center: [
+            '50%',
+            visual.show_legend ? (result.items.length > 5 ? '37%' : '41%') : '50%',
+          ],
           avoidLabelOverlap: true,
           itemStyle: { borderRadius: 5, borderColor: '#FFFFFF', borderWidth: 2 },
           label: { show: false },
@@ -156,6 +159,10 @@ function buildTimeSeriesOption(result: TimeSeriesResult, visual: VisualConfig): 
     Despesas: '#B93131',
     Resultado: '#1C3294',
     'Saldo Acumulado': '#1C3294',
+    'Contas Fixas (Boleto)': '#0284C7',
+    'Cartão de Crédito': '#820AD1',
+    'Gastos Variáveis': '#B45309',
+    'Aporte em Investimentos': '#157A4B',
   }
 
   return {

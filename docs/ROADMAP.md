@@ -59,16 +59,18 @@ Este documento mantém o histórico vivo do que já foi construído e da lista c
 
 ---
 
+### Fase 6 — Workspace em Página Única, Salário, Faturamentos e Previsão de Investimentos (`v0.3.0`) *(Concluída)*
+- [x] Unificação da interface em **página única sem barra lateral esquerda** (cabeçalho compacto horizontal, faixas de resumo, abas de foco e gavetas deslizantes para cadastros secundários e backups)
+- [x] Cadastro e edição de **Salário e dia de recebimento** (fixo, dia útil ou em aberto) + regra de reserva automática
+- [x] Lançamentos de **Faturamentos externos** (previsto / faturado / recebido com baixa no caixa)
+- [x] Cadastro de **Gastos mensais e compromissos** (aluguel, luz, água, alimentação, valor, dia do desconto, classificação fixo/variável, boleto vs. cartão de crédito e **paleta completa de cores por gasto**)
+- [x] Motor de cálculo de **quanto guardar ao receber o salário**, gráficos coloridos por gasto e **relatórios de previsão de investimentos (6 meses)**
+
+---
+
 ## Próximas Fases Planejadas (Aprovadas em Alinhamento)
 
 > Cada etapa abaixo será executada de forma incremental após validação e testes.
-
-### Fase 6 — Workspace em Página Única, Salário, Faturamentos e Previsão de Investimentos
-- [ ] Unificação da interface em **página única sem barra lateral esquerda** (cabeçalho compacto horizontal, faixas de resumo, abas de foco e gavetas deslizantes para cadastros secundários e backups)
-- [ ] Cadastro e edição de **Salário e dia de recebimento** + regra de reserva automática
-- [ ] Lançamentos de **Faturamentos externos** (previsto / recebido)
-- [ ] Cadastro de **Gastos mensais e compromissos** (aluguel, luz, água, alimentação, valor, dia do desconto, classificação fixo/variável e boleto vs. cartão de crédito)
-- [ ] Motor de cálculo de **quanto guardar ao receber o salário** e **relatórios de previsão de investimentos** (curto, médio e longo prazo)
 
 ### Fase 7 — Cartões de Crédito, Faturas, Parcelamentos e Gráfico Estilo Nubank
 - [ ] Cadastro de cartões de crédito (limite total, fechamento, vencimento, conta de débito)

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useWorkspaceStore } from '@/app/stores/workspaceStore'
 import type { MetricResult, VisualConfig } from '../types'
 import EChartCanvas from './EChartCanvas.vue'
 import { buildEChartsOption } from './echartsMapper'
@@ -11,6 +12,7 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+const workspaceStore = useWorkspaceStore()
 
 const isEmpty = computed(() => {
   if (props.result.kind === 'breakdown') return props.result.items.length === 0
@@ -29,12 +31,13 @@ const chartOption = computed(() => {
     <p class="text-sm font-medium text-[#596070]">
       Ainda não há movimentações para gerar este gráfico.
     </p>
-    <RouterLink
-      to="/lancamentos"
+    <button
+      type="button"
       class="inline-flex items-center rounded-lg bg-[#ECEDF1] px-3 py-1.5 text-xs font-semibold text-[#1C3294] transition-colors hover:bg-[#E4E7EE]"
+      @click="workspaceStore.setSection('transactions')"
     >
       Registrar lançamento
-    </RouterLink>
+    </button>
   </div>
   <EChartCanvas v-else-if="chartOption" :option="chartOption" />
 </template>

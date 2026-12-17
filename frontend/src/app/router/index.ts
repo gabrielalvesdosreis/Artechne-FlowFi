@@ -1,32 +1,45 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
+const SinglePageWorkspace = () => import('@/app/views/SinglePageWorkspace.vue')
+
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
     {
       path: '/',
-      name: 'dashboards',
-      component: () => import('@/modules/dashboards/views/DashboardsView.vue'),
+      name: 'workspace',
+      component: SinglePageWorkspace,
+      meta: { section: 'overview' },
+    },
+    {
+      path: '/planejamento',
+      name: 'planning',
+      component: SinglePageWorkspace,
+      meta: { section: 'planning' },
     },
     {
       path: '/lancamentos',
       name: 'transactions',
-      component: () => import('@/modules/finance/views/TransactionsView.vue'),
+      component: SinglePageWorkspace,
+      meta: { section: 'transactions' },
     },
     {
       path: '/contas',
       name: 'accounts',
-      component: () => import('@/modules/finance/views/AccountsView.vue'),
+      component: SinglePageWorkspace,
+      meta: { section: 'overview', drawer: 'accounts' },
     },
     {
       path: '/categorias',
       name: 'categories',
-      component: () => import('@/modules/finance/views/CategoriesView.vue'),
+      component: SinglePageWorkspace,
+      meta: { section: 'overview', drawer: 'categories' },
     },
     {
       path: '/backups',
       name: 'backups',
-      component: () => import('@/modules/backups/views/BackupsView.vue'),
+      component: SinglePageWorkspace,
+      meta: { section: 'overview', drawer: 'backups' },
     },
   ],
 })

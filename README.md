@@ -7,13 +7,15 @@ Aplicação web modular para gestão financeira pessoal com **SQLite local**, **
 
 ---
 
-## Funcionalidades Disponíveis (v0.2.0)
+## Funcionalidades Disponíveis (v0.3.0)
 
+- **Workspace em Página Única:** navegação superior horizontal sem barra lateral esquerda, alternando entre *Visão Geral*, *Salário, Gastos & Previsão* e *Lançamentos*, com gavetas deslizantes (`Contas`, `Categorias`, `Backups`) acessíveis a partir de qualquer visão.
+- **Salário, Faturamentos e Previsão de Investimentos:** cadastro e edição de salário (com dia fixo, N-ésimo dia útil ou em aberto para preencher quando cair), lançamentos de faturamentos externos, gastos mensais (valor, dia do desconto, natureza fixa/variável e boleto/débito vs. cartão de crédito) com seletor completo de cores por gasto, cálculo automático de quanto guardar ao receber o salário e projeção de gastos e investimentos em 6 meses.
 - **Dashboards Personalizáveis:** múltiplos painéis, Modo Travado por padrão e Modo Edição para arrastar/redimensionar cards com GridStack.js, editor visual com pré-visualização ao vivo, filtros globais do painel e filtros rápidos por widget.
-- **Indicadores e Gráficos (`MetricRegistry`):** Saldo Total (efetivado e projetado), Resumo de Receitas e Despesas, Taxa de Poupança (%), Comparação com Período Anterior, Saldo por Conta, Despesas/Receitas por Categoria, Fluxo Temporal, Evolução do Saldo e Lançamentos Recentes (gráficos em barras, linhas, área, pizza, rosca, KPI e tabela).
-- **Núcleo Financeiro:** Contas (corrente, carteira, poupança e investimentos), Categorias e Subcategorias (2 níveis), Lançamentos (receitas e despesas com status efetivado ou pendente) e Transferências atômicas entre contas. Todos os valores monetários são armazenados e calculados em centavos inteiros (`INTEGER`).
-- **Backups e Restauração SQLite:** criação de snapshots consistentes a quente mesmo com o sistema em uso, hash SHA-256, download `.db`, restauração via arquivo ou upload com verificação `PRAGMA integrity_check` e snapshot automático `pre_restore`.
-- **Segurança em Produção:** autenticação via `PBKDF2-HMAC-SHA256` e cookie `HttpOnly` assinado, proteção contra força bruta no login e bloqueio de inicialização (*fail-closed*) caso `ORGANIZZE_ENV=production` suba sem segredos configurados.
+- **Indicadores e Gráficos (`MetricRegistry`):** 14 métricas registradas, incluindo Saldo Total, Resumo de Receitas e Despesas, Taxa de Poupança (%), Comparação com Período Anterior, Reserva do Próximo Salário, Destino do Salário por Cor, Previsão Fixos vs Cartão vs Investimento e Previsão de 6 Meses.
+- **Núcleo Financeiro:** Contas (corrente, carteira, poupança e investimentos), Categorias e Subcategorias (2 níveis), Lançamentos e Transferências atômicas entre contas em centavos inteiros (`INTEGER`).
+- **Backups e Restauração SQLite:** criação de snapshots consistentes a quente (`WAL`), hash SHA-256, download `.db`, restauração via arquivo ou upload com verificação `PRAGMA integrity_check` e snapshot automático `pre_restore`.
+- **Segurança em Produção:** autenticação via `PBKDF2-HMAC-SHA256` e cookie `HttpOnly` assinado, proteção contra força bruta no login e bloqueio de inicialização (*fail-closed*) em `ORGANIZZE_ENV=production`.
 
 ---
 

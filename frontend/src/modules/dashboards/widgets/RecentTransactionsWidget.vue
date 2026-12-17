@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useWorkspaceStore } from '@/app/stores/workspaceStore'
 import { formatCentsToBRL, formatDateBR } from '@/shared/utils/money'
 import type { MetricResult, TableResult, VisualConfig } from '../types'
 
@@ -10,6 +11,7 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+const workspaceStore = useWorkspaceStore()
 
 const table = computed(() => (props.result.kind === 'table' ? (props.result as TableResult) : null))
 </script>
@@ -70,11 +72,12 @@ const table = computed(() => (props.result.kind === 'table' ? (props.result as T
     <p class="text-sm font-medium text-[#596070]">
       Nenhum lançamento encontrado para os filtros aplicados.
     </p>
-    <RouterLink
-      to="/lancamentos"
+    <button
+      type="button"
       class="inline-flex items-center rounded-lg bg-[#ECEDF1] px-3 py-1.5 text-xs font-semibold text-[#1C3294] transition-colors hover:bg-[#E4E7EE]"
+      @click="workspaceStore.setSection('transactions')"
     >
       Ir para Lançamentos
-    </RouterLink>
+    </button>
   </div>
 </template>

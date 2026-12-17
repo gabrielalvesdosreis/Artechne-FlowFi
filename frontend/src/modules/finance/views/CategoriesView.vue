@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { Archive, ArchiveRestore, FolderTree, Pencil, Plus, Trash2 } from '@lucide/vue'
 import BaseModal from '@/shared/components/BaseModal.vue'
+import ColorPalettePicker from '@/shared/components/ColorPalettePicker.vue'
 import EmptyState from '@/shared/components/EmptyState.vue'
 import { ApiError } from '@/shared/api/client'
 import { categoriesApi } from '../api'
@@ -13,6 +14,7 @@ interface CategoryGroup {
   children: Category[]
 }
 
+const props = withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
 const financeStore = useFinanceStore()
 
 const showArchived = ref(false)
@@ -26,8 +28,6 @@ const parentId = ref<number | ''>('')
 const color = ref('#B93131')
 const saving = ref(false)
 const formError = ref<string | null>(null)
-
-const COLOR_PRESETS = ['#1C3294', '#157A4B', '#B93131', '#B45309', '#371A86', '#0F766E', '#475569']
 
 function buildGroups(targetKind: CategoryKind): CategoryGroup[] {
   const list = financeStore.categories.filter(
@@ -140,8 +140,11 @@ async function handleDelete(category: Category) {
 
 <template>
   <div class="space-y-6">
-    <div class="flex flex-wrap items-end justify-between gap-4 border-b border-[#DFE3EA] pb-4">
-      <div>
+    <div
+      class="flex flex-wrap items-end gap-4"
+      :class="props.embedded ? 'justify-end' : 'justify-between border-b border-[#DFE3EA] pb-4'"
+    >
+      <div v-if="!props.embedded">
         <h1 class="text-2xl font-bold tracking-tight text-[#12151C]">Categorias e Subcategorias</h1>
         <p class="mt-1 text-sm text-[#596070]">
           Organize receitas e despesas em até dois níveis para filtros e análises detalhadas.
@@ -365,26 +368,7 @@ async function handleDelete(category: Category) {
           </select>
         </div>
 
-        <div>
-          <label class="mb-1.5 block text-xs font-semibold text-[#596070]">Cor</label>
-          <div class="flex items-center gap-2">
-            <button
-              v-for="preset in COLOR_PRESETS"
-              :key="preset"
-              type="button"
-              class="h-7 w-7 rounded-full transition"
-              :class="color === preset ? 'ring-2 ring-[#1C3294] ring-offset-2 ring-offset-white' : ''"
-              :style="{ backgroundColor: preset }"
-              @click="color = preset"
-            />
-            <input
-              v-model="color"
-              type="text"
-              maxlength="7"
-              class="font-mono-num ml-auto w-24 rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-2.5 py-1 text-xs text-[#12151C]"
-            />
-          </div>
-        </div>
+        <ColorPalettePicker v-model="color" label="Cor da categoria" />
 
         <p
           v-if="formError"
