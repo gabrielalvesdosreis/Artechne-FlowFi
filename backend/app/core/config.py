@@ -16,7 +16,7 @@ class Settings(BaseSettings):
 
     env: Literal["local", "production"] = "local"
     app_name: str = "Artechne Organizze"
-    app_version: str = "0.2.1"
+    app_version: str = "0.3.0"
     app_host: str = "127.0.0.1"
     app_port: int = 8000
 

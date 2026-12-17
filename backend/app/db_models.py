@@ -3,6 +3,7 @@
 from app.modules.accounts.models import Account
 from app.modules.categories.models import Category
 from app.modules.dashboards.models import Dashboard, DashboardWidget
+from app.modules.planning.models import ExternalRevenue, MonthlyCommitment, SalaryProfile
 from app.modules.transactions.models import Transaction
 
 __all__ = [
@@ -10,5 +11,8 @@ __all__ = [
     "Category",
     "Dashboard",
     "DashboardWidget",
+    "ExternalRevenue",
+    "MonthlyCommitment",
+    "SalaryProfile",
     "Transaction",
 ]

@@ -45,7 +45,7 @@ def test_alembic_downgrade_and_upgrade_roundtrip(tmp_path: Path) -> None:
     cfg = _build_alembic_config(db_path)
 
     command.upgrade(cfg, "head")
-    assert get_current_revision(db_path) == "0002"
+    assert get_current_revision(db_path) == get_head_revision()
 
     command.check(cfg)
 
@@ -53,7 +53,7 @@ def test_alembic_downgrade_and_upgrade_roundtrip(tmp_path: Path) -> None:
     assert get_current_revision(db_path) is None
 
     command.upgrade(cfg, "head")
-    assert get_current_revision(db_path) == "0002"
+    assert get_current_revision(db_path) == get_head_revision()
 
 
 def test_spa_mount_serves_frontend_while_preserving_api_404(tmp_path: Path) -> None:

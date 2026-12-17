@@ -16,6 +16,10 @@ MetricId = Literal[
     "cashflow_series",
     "balance_evolution",
     "recent_transactions",
+    "salary_allocation_kpi",
+    "salary_allocation_breakdown",
+    "commitments_by_group",
+    "investment_forecast_series",
 ]
 GroupByGranularity = Literal["day", "month"]
 DatePreset = Literal[

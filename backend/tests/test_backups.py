@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
+from app.core.migrations import get_head_revision
 from app.modules.accounts.models import Account
 from app.modules.dashboards.models import Dashboard
 from app.modules.transactions.models import Transaction
@@ -44,7 +45,7 @@ def test_create_list_download_and_restore_existing_backup(
     assert backup["filename"].endswith("_checkpoint_inicial.db")
     assert backup["size_bytes"] > 0
     assert len(backup["sha256"]) == 64
-    assert backup["alembic_revision"] == "0002"
+    assert backup["alembic_revision"] == get_head_revision()
 
     list_resp = client.get("/api/backups")
     assert list_resp.status_code == 200
@@ -76,7 +77,7 @@ def test_create_list_download_and_restore_existing_backup(
     assert restore_resp.status_code == 200
     restore_data = restore_resp.json()
     assert restore_data["restored_from"] == backup["filename"]
-    assert restore_data["schema_revision"] == "0002"
+    assert restore_data["schema_revision"] == get_head_revision()
     assert restore_data["safety_snapshot"] is not None
     assert "pre_restore" in restore_data["safety_snapshot"]["filename"]
 

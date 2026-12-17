@@ -55,3 +55,10 @@ class Transaction(TimestampMixin, Base):
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="settled")
     transfer_group_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    commitment_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("monthly_commitments.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    billing_month: Mapped[str | None] = mapped_column(String(7), nullable=True, index=True)

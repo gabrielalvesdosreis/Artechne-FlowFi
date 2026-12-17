@@ -503,6 +503,120 @@ def _execute_recent_transactions(db: Session, filters: AnalyticsFilter) -> Table
     )
 
 
+def _execute_salary_allocation_kpi(db: Session, _filters: AnalyticsFilter) -> KpiResult:
+    from app.modules.planning.service import PlanningService
+
+    overview = PlanningService(db).get_overview()
+    return KpiResult(
+        metric="salary_allocation_kpi",
+        primary_cents=overview.recommended_reserve_to_hold_cents,
+        primary_label="Reservar no Próximo Salário",
+        items=[
+            KpiSubItem(
+                label="Fixos/Boleto",
+                value_cents=overview.boleto_fixed_remaining_cents,
+                tone="negative",
+            ),
+            KpiSubItem(
+                label="Cartão",
+                value_cents=overview.credit_card_remaining_cents,
+                tone="negative",
+            ),
+            KpiSubItem(
+                label="Variáveis",
+                value_cents=overview.variable_remaining_cents,
+                tone="neutral",
+            ),
+            KpiSubItem(
+                label="Investir",
+                value_cents=overview.recommended_investment_cents,
+                tone="positive",
+            ),
+        ],
+    )
+
+
+def _execute_salary_allocation_breakdown(
+    db: Session, _filters: AnalyticsFilter
+) -> BreakdownResult:
+    from app.modules.planning.service import PlanningService
+
+    overview = PlanningService(db).get_overview()
+    items = [
+        BreakdownItem(
+            key=f"slice-{idx}",
+            label=s.label,
+            value_cents=s.amount_cents,
+            color=s.color,
+        )
+        for idx, s in enumerate(overview.allocation_slices)
+        if s.amount_cents > 0
+    ]
+    return BreakdownResult(
+        metric="salary_allocation_breakdown",
+        total_cents=sum(i.value_cents for i in items),
+        items=items,
+    )
+
+
+def _execute_commitments_by_group(db: Session, _filters: AnalyticsFilter) -> BreakdownResult:
+    from app.modules.planning.service import PlanningService
+
+    overview = PlanningService(db).get_overview()
+    buckets = [
+        ("boleto_fixed", "Contas Fixas (Boleto)", overview.boleto_fixed_total_cents, "#0284C7"),
+        ("credit_card", "Cartão de Crédito", overview.credit_card_total_cents, "#820AD1"),
+        ("variable", "Gastos Variáveis", overview.variable_total_cents, "#B45309"),
+        ("safety", "Margem de Segurança", overview.safety_buffer_cents, "#475569"),
+        ("investment", "Aporte em Investimentos", overview.recommended_investment_cents, "#157A4B"),
+    ]
+    items = [
+        BreakdownItem(key=key, label=label, value_cents=val, color=color)
+        for key, label, val, color in buckets
+        if val > 0
+    ]
+    return BreakdownResult(
+        metric="commitments_by_group",
+        total_cents=sum(i.value_cents for i in items),
+        items=items,
+    )
+
+
+def _execute_investment_forecast_series(
+    db: Session, _filters: AnalyticsFilter
+) -> TimeSeriesResult:
+    from app.modules.planning.service import PlanningService
+
+    overview = PlanningService(db).get_overview(forecast_months=6)
+    points = overview.forecast_months
+    return TimeSeriesResult(
+        metric="investment_forecast_series",
+        labels=[p.month for p in points],
+        series=[
+            SeriesDataset(
+                name="Contas Fixas (Boleto)",
+                color="#0284C7",
+                values_cents=[p.boleto_fixed_cents for p in points],
+            ),
+            SeriesDataset(
+                name="Cartão de Crédito",
+                color="#820AD1",
+                values_cents=[p.credit_card_cents for p in points],
+            ),
+            SeriesDataset(
+                name="Gastos Variáveis",
+                color="#B45309",
+                values_cents=[p.variable_cents for p in points],
+            ),
+            SeriesDataset(
+                name="Aporte em Investimentos",
+                color="#157A4B",
+                values_cents=[p.recommended_investment_cents for p in points],
+            ),
+        ],
+    )
+
+
 class MetricRegistry:
     """Catálogo central de estratégias analíticas registradas por MetricId."""
 
@@ -639,6 +753,46 @@ def build_default_metric_registry() -> MetricRegistry:
             supported_chart_types=["table"],
         ),
         _execute_recent_transactions,
+    )
+    registry.register(
+        MetricMetadata(
+            id="salary_allocation_kpi",
+            label="Reserva do Próximo Salário",
+            description="Quanto guardar ao receber o salário entre fixos, cartão e investimentos.",
+            result_kind="kpi",
+            supported_chart_types=["kpi"],
+        ),
+        _execute_salary_allocation_kpi,
+    )
+    registry.register(
+        MetricMetadata(
+            id="salary_allocation_breakdown",
+            label="Destino do Salário (Cores por Gasto)",
+            description="Distribuição detalhada com as cores individuais de cada gasto e cartão.",
+            result_kind="breakdown",
+            supported_chart_types=["donut", "pie", "bar"],
+        ),
+        _execute_salary_allocation_breakdown,
+    )
+    registry.register(
+        MetricMetadata(
+            id="commitments_by_group",
+            label="Previsão Fixos vs Cartão vs Investimento",
+            description="Separa contas em boleto, reserva de cartão, variáveis e investimento.",
+            result_kind="breakdown",
+            supported_chart_types=["bar", "donut", "pie"],
+        ),
+        _execute_commitments_by_group,
+    )
+    registry.register(
+        MetricMetadata(
+            id="investment_forecast_series",
+            label="Previsão de Gastos e Investimentos (6 Meses)",
+            description="Projeção mensal de contas fixas, cartão de crédito, variáveis e aportes.",
+            result_kind="time_series",
+            supported_chart_types=["bar", "line", "area"],
+        ),
+        _execute_investment_forecast_series,
     )
     return registry
 

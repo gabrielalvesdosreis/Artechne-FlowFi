@@ -25,6 +25,7 @@ from app.modules.auth.security import LoginRateLimiter, build_auth_runtime
 from app.modules.backups.router import router as backups_router
 from app.modules.categories.router import router as categories_router
 from app.modules.dashboards.router import router as dashboards_router
+from app.modules.planning.router import router as planning_router
 from app.modules.transactions.router import router as transactions_router
 
 
@@ -114,6 +115,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(analytics_router, prefix="/api", dependencies=protected)
     app.include_router(dashboards_router, prefix="/api", dependencies=protected)
     app.include_router(backups_router, prefix="/api", dependencies=protected)
+    app.include_router(planning_router, prefix="/api", dependencies=protected)
     _mount_frontend_if_built(app, app_settings.frontend_dist_dir)
     return app
 
