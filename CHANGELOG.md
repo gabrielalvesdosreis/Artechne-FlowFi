@@ -4,6 +4,14 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo em p
 
 ---
 
+## [0.4.1] - 2026-12-18
+
+### Proteção contra Perda de Preenchimento em Modais
+- Atualizado `BaseModal.vue` (`persistent = true` por padrão) para não fechar formulários ao clicar fora da janela ou pressionar `Escape` acidentalmente.
+- Adicionadas animações em `style.css` respeitando `prefers-reduced-motion`: leve vibração da caixa (`.modal-nudge`) e destaque pulsante em vermelho no botão `Cancelar` (`.modal-cancel-blink`) sinalizando explicitamente como sair sem perder dados digitados.
+
+---
+
 ## [0.4.0] - 2026-12-18
 
 ### Cartões de Crédito, Parcelamentos e Gráfico Estilo Nubank (Fase 7)

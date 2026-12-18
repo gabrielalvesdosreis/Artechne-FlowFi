@@ -51,6 +51,37 @@
   background-repeat: repeat;
 }
 
+@keyframes modal-nudge {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-4px);
+  }
+  40% {
+    transform: translateX(4px);
+  }
+  65% {
+    transform: translateX(-2px);
+  }
+  85% {
+    transform: translateX(2px);
+  }
+}
+
+.modal-nudge {
+  animation: modal-nudge 320ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+.modal-cancel-blink {
+  border-color: #B93131 !important;
+  background-color: #FEE2E2 !important;
+  color: #991B1B !important;
+  box-shadow: 0 0 0 3px rgba(185, 49, 49, 0.28) !important;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
