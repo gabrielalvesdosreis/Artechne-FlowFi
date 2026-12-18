@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import {
+  BookOpen,
+  ChevronDown,
+  ChevronUp,
   DatabaseBackup,
   Download,
   Plus,
@@ -11,19 +14,28 @@ import {
 } from '@lucide/vue'
 import EmptyState from '@/shared/components/EmptyState.vue'
 import { ApiError } from '@/shared/api/client'
+import { useToastStore } from '@/shared/stores/toastStore'
 import { formatBytes } from '@/shared/utils/money'
+import { useWorkspaceStore } from '@/app/stores/workspaceStore'
+import { useCardsStore } from '@/modules/cards/cardsStore'
 import { useFinanceStore } from '@/modules/finance/stores/financeStore'
+import { usePlanningStore } from '@/modules/planning/planningStore'
 import { backupsApi } from '../api'
 import type { BackupInfo } from '../types'
 
 const props = withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
 const financeStore = useFinanceStore()
+const planningStore = usePlanningStore()
+const cardsStore = useCardsStore()
+const workspaceStore = useWorkspaceStore()
+const toastStore = useToastStore()
 
 const backups = ref<BackupInfo[]>([])
 const loading = ref(false)
 const creating = ref(false)
 const restoring = ref(false)
 const labelInput = ref('')
+const guideOpen = ref(true)
 const feedback = ref<{ tone: 'success' | 'error'; text: string } | null>(null)
 const fileInputEl = ref<HTMLInputElement | null>(null)
 
@@ -48,6 +60,16 @@ async function loadBackups() {
   }
 }
 
+async function syncWorkspaceAfterRestore() {
+  await Promise.all([
+    loadBackups(),
+    financeStore.loadMetadata(),
+    planningStore.refreshAll(),
+    cardsStore.loadCards(false),
+  ])
+  workspaceStore.markDirty(['overview', 'planning', 'cards', 'transactions'])
+}
+
 async function handleCreateBackup() {
   creating.value = true
   feedback.value = null
@@ -56,8 +78,9 @@ async function handleCreateBackup() {
     labelInput.value = ''
     feedback.value = {
       tone: 'success',
-      text: `Backup "${created.filename}" criado (${formatBytes(created.size_bytes)}).`,
+      text: `Cópia de segurança "${created.filename}" salva (${formatBytes(created.size_bytes)}).`,
     }
+    toastStore.success('Backup gerado com sucesso.')
     await loadBackups()
   } catch (err) {
     feedback.value = {
@@ -72,7 +95,7 @@ async function handleCreateBackup() {
 async function handleRestoreExisting(backup: BackupInfo) {
   if (
     !window.confirm(
-      `Restaurar o banco a partir de "${backup.filename}"? Um snapshot de segurança (pre_restore) do estado atual será salvo antes.`,
+      `Restaurar seus dados a partir de "${backup.filename}"? Antes da troca, uma cópia automática de segurança do estado atual será salva.`,
     )
   ) {
     return
@@ -82,11 +105,12 @@ async function handleRestoreExisting(backup: BackupInfo) {
   feedback.value = null
   try {
     const result = await backupsApi.restoreExisting(backup.filename)
-    await Promise.all([loadBackups(), financeStore.loadMetadata()])
+    await syncWorkspaceAfterRestore()
     feedback.value = {
       tone: 'success',
-      text: `Banco restaurado de "${result.restored_from}". Snapshot de segurança: ${result.safety_snapshot?.filename ?? 'não necessário'}.`,
+      text: `Dados restaurados de "${result.restored_from}". Cópia prévia salva como ${result.safety_snapshot?.filename ?? 'backup automático'}.`,
     }
+    toastStore.success('Banco de dados restaurado.')
   } catch (err) {
     feedback.value = {
       tone: 'error',
@@ -104,7 +128,7 @@ async function handleFileSelected(event: Event) {
 
   if (
     !window.confirm(
-      `Validar e restaurar o banco a partir de "${file.name}"? Um backup automático do estado atual será gerado antes.`,
+      `Validar e restaurar os dados a partir do arquivo "${file.name}"? Uma cópia de segurança do estado atual será gerada automaticamente antes.`,
     )
   ) {
     input.value = ''
@@ -115,11 +139,12 @@ async function handleFileSelected(event: Event) {
   feedback.value = null
   try {
     const result = await backupsApi.restoreUpload(file)
-    await Promise.all([loadBackups(), financeStore.loadMetadata()])
+    await syncWorkspaceAfterRestore()
     feedback.value = {
       tone: 'success',
-      text: `Banco restaurado a partir de "${result.restored_from}".`,
+      text: `Dados restaurados a partir de "${result.restored_from}".`,
     }
+    toastStore.success('Backup externo restaurado.')
   } catch (err) {
     feedback.value = {
       tone: 'error',
@@ -137,6 +162,7 @@ async function handleDelete(backup: BackupInfo) {
   try {
     await backupsApi.remove(backup.filename)
     backups.value = backups.value.filter((b) => b.filename !== backup.filename)
+    toastStore.success('Backup excluído.')
   } catch (err) {
     feedback.value = {
       tone: 'error',
@@ -151,32 +177,75 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="space-y-6">
+  <div class="space-y-5 sm:space-y-6">
     <div v-if="!props.embedded" class="border-b border-[#DFE3EA] pb-4">
-      <h1 class="text-2xl font-bold tracking-tight text-[#12151C]">Backups e Restauração</h1>
+      <h1 class="break-words text-xl font-bold tracking-tight text-[#12151C] sm:text-2xl">
+        Backups e Restauração
+      </h1>
       <p class="mt-1 text-sm text-[#596070]">
-        Snapshots consistentes do SQLite salvos localmente em <code class="font-mono-num">data/backups/</code> com validação de integridade.
+        Cópias locais do seu banco financeiro salvas em <code class="font-mono-num">data/backups/</code> com verificação de integridade.
       </p>
     </div>
 
+    <section class="surface-card rounded-2xl p-4 sm:p-5">
+      <button
+        type="button"
+        class="flex w-full items-center justify-between gap-3 text-left"
+        @click="guideOpen = !guideOpen"
+      >
+        <span class="flex items-center gap-2 text-sm font-bold text-[#12151C]">
+          <BookOpen class="h-4 w-4 shrink-0 text-[#1C3294]" :stroke-width="1.8" />
+          Para que serve e como usar os backups
+        </span>
+        <ChevronUp v-if="guideOpen" class="h-4 w-4 shrink-0 text-[#596070]" :stroke-width="1.8" />
+        <ChevronDown v-else class="h-4 w-4 shrink-0 text-[#596070]" :stroke-width="1.8" />
+      </button>
+
+      <div v-if="guideOpen" class="mt-4 grid gap-3 border-t border-[#ECEDF1] pt-4 text-xs leading-relaxed text-[#596070] sm:grid-cols-3">
+        <div class="rounded-xl border border-[#ECEDF1] bg-[#FAFBFD] p-3.5">
+          <p class="font-bold text-[#12151C]">1. O que fica salvo</p>
+          <p class="mt-1">
+            Cada backup cria um arquivo único <code class="font-mono-num">.db</code> contendo suas
+            contas, cartões, faturas, lançamentos, salário, categorias e layouts de dashboards.
+          </p>
+        </div>
+
+        <div class="rounded-xl border border-[#ECEDF1] bg-[#FAFBFD] p-3.5">
+          <p class="font-bold text-[#12151C]">2. Quando gerar e baixar</p>
+          <p class="mt-1">
+            Gere uma cópia após fechar o mês ou antes de grandes alterações. Use o ícone de
+            <strong>baixar (.db)</strong> na lista para guardar também no seu computador ou nuvem pessoal.
+          </p>
+        </div>
+
+        <div class="rounded-xl border border-[#ECEDF1] bg-[#FAFBFD] p-3.5">
+          <p class="font-bold text-[#12151C]">3. Restauração sem risco</p>
+          <p class="mt-1">
+            Você pode voltar para qualquer cópia salva aqui ou enviar um <code class="font-mono-num">.db</code>
+            externo. Antes de aplicar, salvamos uma cópia automática do estado atual para retorno seguro.
+          </p>
+        </div>
+      </div>
+    </section>
+
     <div class="grid gap-4 lg:grid-cols-12">
-      <div class="surface-card rounded-2xl p-5 lg:col-span-7">
-        <h2 class="text-sm font-bold text-[#12151C]">Criar novo snapshot</h2>
+      <div class="surface-card rounded-2xl p-4 sm:p-5 lg:col-span-7">
+        <h2 class="text-sm font-bold text-[#12151C]">Criar nova cópia de segurança</h2>
         <p class="mt-0.5 text-xs text-[#596070]">
-          Gera uma cópia completa a quente mesmo com o aplicativo em uso.
+          Gera uma cópia completa dos seus dados mesmo com o sistema aberto e em uso.
         </p>
-        <div class="mt-4 flex flex-wrap gap-2.5">
+        <div class="mt-4 flex flex-col gap-2.5 sm:flex-row">
           <input
             v-model="labelInput"
             type="text"
             maxlength="40"
-            placeholder="Rótulo opcional (ex.: fechamento_dez)"
-            class="min-w-[220px] flex-1 rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3.5 py-2 text-sm text-[#12151C] placeholder-[#7B8292] focus:border-[#1C3294] focus:bg-white focus:outline-none"
+            placeholder="Nome opcional (ex.: fechamento_dezembro)"
+            class="min-w-0 flex-1 rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3.5 py-2 text-base text-[#12151C] placeholder-[#7B8292] focus:border-[#1C3294] focus:bg-white focus:outline-none sm:text-sm"
           />
           <button
             type="button"
             :disabled="creating"
-            class="inline-flex items-center gap-2 rounded-lg bg-[#1C3294] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#142573] disabled:opacity-50"
+            class="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-2 rounded-lg bg-[#1C3294] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#142573] disabled:opacity-50"
             @click="handleCreateBackup"
           >
             <Plus class="h-4 w-4" :stroke-width="2" />
@@ -185,13 +254,13 @@ onMounted(() => {
         </div>
       </div>
 
-      <div class="surface-card flex flex-col justify-between rounded-2xl p-5 lg:col-span-5">
+      <div class="surface-card flex flex-col justify-between rounded-2xl p-4 sm:p-5 lg:col-span-5">
         <div>
           <h2 class="text-sm font-bold text-[#12151C]">Restaurar de arquivo externo</h2>
           <p class="mt-1.5 flex items-start gap-2 text-xs text-[#596070]">
             <ShieldCheck class="mt-0.5 h-4 w-4 shrink-0 text-[#157A4B]" :stroke-width="1.8" />
             <span>
-              Antes de substituir o banco, um snapshot <code class="font-mono-num">pre_restore</code> é salvo automaticamente.
+              Antes de substituir os dados atuais, uma cópia automática de proteção é salva na lista abaixo.
             </span>
           </p>
         </div>
@@ -206,7 +275,7 @@ onMounted(() => {
           <button
             type="button"
             :disabled="restoring"
-            class="inline-flex items-center gap-2 rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-4 py-2 text-sm font-medium text-[#12151C] transition-colors hover:bg-[#ECEDF1] disabled:opacity-50"
+            class="inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-4 py-2 text-sm font-medium text-[#12151C] transition-colors hover:bg-[#ECEDF1] disabled:opacity-50 sm:w-auto"
             @click="fileInputEl?.click()"
           >
             <Upload class="h-4 w-4 text-[#1C3294]" :stroke-width="1.8" />
@@ -232,19 +301,68 @@ onMounted(() => {
       v-if="!loading && backups.length === 0"
       :icon="DatabaseBackup"
       title="Nenhum backup gerado"
-      description="Crie seu primeiro snapshot local acima para manter uma cópia segura do histórico."
+      description="Crie sua primeira cópia de segurança acima para proteger seu histórico financeiro."
     />
 
     <div v-else class="surface-card overflow-hidden rounded-2xl">
-      <div class="overflow-x-auto">
+      <div class="divide-y divide-[#ECEDF1] md:hidden">
+        <article
+          v-for="backup in backups"
+          :key="`mob-bk-${backup.filename}`"
+          class="space-y-2 p-4 text-xs"
+        >
+          <p class="font-mono-num break-all font-semibold text-[#12151C]">{{ backup.filename }}</p>
+          <div class="flex flex-wrap items-center gap-2 text-[#596070]">
+            <span class="font-mono-num">{{ formatTimestamp(backup.created_at) }}</span>
+            <span>·</span>
+            <span class="font-mono-num">{{ formatBytes(backup.size_bytes) }}</span>
+            <span class="font-mono-num rounded bg-[#ECEDF1] px-1.5 py-0.5 text-[11px] text-[#12151C]">
+              v{{ backup.alembic_revision ?? 'n/d' }}
+            </span>
+          </div>
+          <div class="flex items-center justify-between pt-1">
+            <span class="font-mono-num text-[11px] text-[#7B8292]">
+              SHA: {{ backup.sha256.slice(0, 12) }}...
+            </span>
+            <div class="flex items-center gap-1">
+              <a
+                :href="backupsApi.downloadUrl(backup.filename)"
+                class="rounded-lg p-1.5 text-[#596070] hover:bg-[#ECEDF1] hover:text-[#12151C]"
+                aria-label="Baixar arquivo"
+              >
+                <Download class="h-4 w-4" :stroke-width="1.8" />
+              </a>
+              <button
+                type="button"
+                :disabled="restoring"
+                class="rounded-lg p-1.5 text-[#596070] hover:bg-[#1C3294]/10 hover:text-[#1C3294] disabled:opacity-50"
+                aria-label="Restaurar este backup"
+                @click="handleRestoreExisting(backup)"
+              >
+                <RotateCcw class="h-4 w-4" :stroke-width="1.8" />
+              </button>
+              <button
+                type="button"
+                class="rounded-lg p-1.5 text-[#596070] hover:bg-[#B93131]/10 hover:text-[#B93131]"
+                aria-label="Excluir backup"
+                @click="handleDelete(backup)"
+              >
+                <Trash2 class="h-4 w-4" :stroke-width="1.8" />
+              </button>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <div class="hidden overflow-x-auto md:block">
         <table class="min-w-full divide-y divide-[#DFE3EA] text-left text-sm">
           <thead class="bg-[#FAFBFD] text-[11px] font-semibold uppercase tracking-wider text-[#596070]">
             <tr>
               <th class="px-4 py-3">Arquivo</th>
               <th class="px-4 py-3">Criado em</th>
               <th class="px-4 py-3">Tamanho</th>
-              <th class="px-4 py-3">Revisão</th>
-              <th class="px-4 py-3">SHA-256</th>
+              <th class="px-4 py-3">Versão</th>
+              <th class="px-4 py-3">Assinatura SHA-256</th>
               <th class="px-4 py-3 text-right">Ações</th>
             </tr>
           </thead>

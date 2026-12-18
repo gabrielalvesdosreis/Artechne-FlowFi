@@ -61,7 +61,7 @@ export interface ExternalRevenuePayload {
   received_on?: string | null
   status: ExternalRevenueStatus
   account_id: number
-  category_id: number | null
+  category_id: number
   notes?: string | null
 }
 
@@ -91,7 +91,7 @@ export interface MonthlyCommitment {
 
 export interface MonthlyCommitmentPayload {
   description: string
-  category_id: number | null
+  category_id: number
   amount_cents: number
   due_day: number
   payment_method: CommitmentPaymentMethod

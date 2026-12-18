@@ -51,6 +51,7 @@ const chartOption = computed<EChartsCoreOption>(() => {
     backgroundColor: 'transparent',
     tooltip: {
       trigger: 'axis',
+      confine: true,
       axisPointer: { type: 'shadow' },
       backgroundColor: '#FFFFFF',
       borderColor: '#DFE3EA',
@@ -81,6 +82,7 @@ const chartOption = computed<EChartsCoreOption>(() => {
         color: '#596070',
         fontFamily: 'Geist Mono Variable, monospace',
         fontSize: 11,
+        hideOverlap: true,
       },
     },
     yAxis: {
@@ -142,10 +144,10 @@ function handleBarClick(payload: { dataIndex: number }) {
 </script>
 
 <template>
-  <section class="surface-card rounded-2xl p-5">
-    <div class="flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <h3 class="text-sm font-bold text-[#12151C]">
+  <section class="surface-card rounded-2xl p-4 sm:p-5">
+    <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+      <div class="min-w-0">
+        <h3 class="break-words text-sm font-bold text-[#12151C]">
           Evolução de Faturas por Ciclo (clique no mês para detalhar)
         </h3>
         <p class="mt-0.5 text-xs text-[#596070]">
@@ -185,12 +187,12 @@ function handleBarClick(payload: { dataIndex: number }) {
       <EChartCanvas :option="chartOption" @point-click="handleBarClick" />
     </div>
 
-    <div class="mt-3 flex flex-wrap gap-1.5 border-t border-[#ECEDF1] pt-3">
+    <div class="mt-3 grid grid-cols-2 gap-1.5 border-t border-[#ECEDF1] pt-3 sm:flex sm:flex-wrap">
       <button
         v-for="cycle in cycles"
         :key="cycle.statement_month"
         type="button"
-        class="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs transition-colors"
+        class="inline-flex min-h-[36px] items-center justify-between gap-1.5 rounded-lg border px-2.5 py-1 text-xs transition-colors sm:min-h-0 sm:justify-start"
         :class="
           cycle.statement_month === selectedMonth
             ? 'border-[#12151C] bg-[#12151C] font-semibold text-white'

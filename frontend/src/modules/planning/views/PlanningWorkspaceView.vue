@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { onActivated, onDeactivated, onMounted, ref, watch } from 'vue'
+import MonthPickerField from '@/shared/components/MonthPickerField.vue'
 import { useWorkspaceStore } from '@/app/stores/workspaceStore'
 import { useCardsStore } from '@/modules/cards/cardsStore'
 import { useFinanceStore } from '@/modules/finance/stores/financeStore'
@@ -15,38 +16,57 @@ const cardsStore = useCardsStore()
 const workspaceStore = useWorkspaceStore()
 
 const billingMonth = ref(new Date().toISOString().slice(0, 7))
+const isActiveTab = ref(true)
+let lastLoadedVersion = workspaceStore.sectionVersions.planning
+
+async function loadCurrentPlanning() {
+  await planningStore.refreshAll(billingMonth.value)
+  lastLoadedVersion = workspaceStore.sectionVersions.planning
+}
 
 async function refreshPlanning() {
   await Promise.all([
     planningStore.refreshAll(billingMonth.value),
     cardsStore.loadCards(false),
   ])
-  workspaceStore.notifyDataChanged()
+  lastLoadedVersion = workspaceStore.sectionVersions.planning
+  workspaceStore.markDirty(['overview', 'cards', 'transactions'], 'planning')
 }
 
 watch(
-  () => workspaceStore.dataVersion,
-  () => {
-    void planningStore.refreshAll(billingMonth.value)
+  () => workspaceStore.sectionVersions.planning,
+  (nextVer) => {
+    if (isActiveTab.value && nextVer !== lastLoadedVersion) {
+      void loadCurrentPlanning()
+    }
   },
 )
 
-onMounted(async () => {
-  if (!financeStore.accounts.length) {
-    await financeStore.loadMetadata()
+onActivated(() => {
+  isActiveTab.value = true
+  if (workspaceStore.sectionVersions.planning !== lastLoadedVersion) {
+    void loadCurrentPlanning()
   }
+})
+
+onDeactivated(() => {
+  isActiveTab.value = false
+})
+
+onMounted(async () => {
+  await financeStore.ensureMetadataLoaded()
   await Promise.all([
-    planningStore.refreshAll(billingMonth.value),
-    cardsStore.activeCards.length ? Promise.resolve() : cardsStore.loadCards(false),
+    loadCurrentPlanning(),
+    cardsStore.cards.length ? Promise.resolve() : cardsStore.loadCards(false),
   ])
 })
 </script>
 
 <template>
-  <div class="space-y-6">
-    <div class="flex flex-wrap items-end justify-between gap-4 border-b border-[#DFE3EA] pb-4">
-      <div>
-        <h1 class="text-2xl font-bold tracking-tight text-[#12151C]">
+  <div class="space-y-5 sm:space-y-6">
+    <div class="flex flex-col gap-3 border-b border-[#DFE3EA] pb-4 sm:flex-row sm:items-end sm:justify-between">
+      <div class="min-w-0">
+        <h1 class="break-words text-xl font-bold tracking-tight text-[#12151C] sm:text-2xl">
           Salário, Gastos Mensais e Previsão de Investimentos
         </h1>
         <p class="mt-1 text-sm text-[#596070]">
@@ -55,15 +75,16 @@ onMounted(async () => {
         </p>
       </div>
 
-      <label class="flex items-center gap-2 text-xs font-semibold text-[#596070]">
-        <span>Competência:</span>
-        <input
-          v-model="billingMonth"
-          type="month"
-          class="font-mono-num rounded-lg border border-[#DFE3EA] bg-white px-3 py-1.5 text-sm text-[#12151C] focus:border-[#1C3294] focus:outline-none"
-          @change="refreshPlanning"
-        />
-      </label>
+      <div class="flex w-full items-center gap-2 sm:w-auto">
+        <label class="shrink-0 text-xs font-semibold text-[#596070]">Competência:</label>
+        <div class="min-w-0 flex-1 sm:w-48">
+          <MonthPickerField
+            v-model="billingMonth"
+            aria-label="Competência do planejamento"
+            @update:model-value="refreshPlanning"
+          />
+        </div>
+      </div>
     </div>
 
     <p
@@ -83,15 +104,21 @@ onMounted(async () => {
       :overview="planningStore.overview"
     />
 
-    <CommitmentsManager
-      :commitments="planningStore.commitments"
-      :billing-month="billingMonth"
-      @updated="refreshPlanning"
-    />
+    <div class="grid grid-cols-1 gap-5 sm:gap-6 2xl:grid-cols-12 2xl:items-start">
+      <div class="min-w-0 2xl:col-span-7">
+        <CommitmentsManager
+          :commitments="planningStore.commitments"
+          :billing-month="billingMonth"
+          @updated="refreshPlanning"
+        />
+      </div>
 
-    <RevenuesManager
-      :revenues="planningStore.revenues"
-      @updated="refreshPlanning"
-    />
+      <div class="min-w-0 2xl:col-span-5">
+        <RevenuesManager
+          :revenues="planningStore.revenues"
+          @updated="refreshPlanning"
+        />
+      </div>
+    </div>
   </div>
 </template>

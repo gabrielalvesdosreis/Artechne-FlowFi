@@ -1,3 +1,4 @@
+import type { OwnershipType } from '@/modules/finance/types'
 import { request } from '@/shared/api/client'
 import type {
   CardEntry,
@@ -9,8 +10,9 @@ import type {
 } from './types'
 
 export const cardsApi = {
-  list(includeArchived = false): Promise<CreditCard[]> {
+  list(includeArchived = false, ownershipType?: OwnershipType): Promise<CreditCard[]> {
     const q = new URLSearchParams({ include_archived: String(includeArchived) })
+    if (ownershipType) q.set('ownership_type', ownershipType)
     return request<CreditCard[]>(`/cards?${q.toString()}`)
   },
 

@@ -5,6 +5,8 @@ import BaseModal from '@/shared/components/BaseModal.vue'
 import ColorPalettePicker from '@/shared/components/ColorPalettePicker.vue'
 import EmptyState from '@/shared/components/EmptyState.vue'
 import { ApiError } from '@/shared/api/client'
+import { useToastStore } from '@/shared/stores/toastStore'
+import { useWorkspaceStore } from '@/app/stores/workspaceStore'
 import { categoriesApi } from '../api'
 import { useFinanceStore } from '../stores/financeStore'
 import type { Category, CategoryKind } from '../types'
@@ -16,6 +18,8 @@ interface CategoryGroup {
 
 const props = withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
 const financeStore = useFinanceStore()
+const workspaceStore = useWorkspaceStore()
+const toastStore = useToastStore()
 
 const showArchived = ref(false)
 const modalOpen = ref(false)
@@ -58,9 +62,7 @@ const availableParents = computed(() =>
 )
 
 onMounted(() => {
-  if (!financeStore.categories.length) {
-    void financeStore.loadMetadata()
-  }
+  void financeStore.ensureMetadataLoaded()
 })
 
 function openCreateModal(defaultKind: CategoryKind = 'expense', presetParentId: number | null = null) {
@@ -99,6 +101,7 @@ async function handleSave() {
         parent_id: resolvedParent,
         color: color.value,
       })
+      toastStore.success('Categoria atualizada.')
     } else {
       await categoriesApi.create({
         name: name.value.trim(),
@@ -106,8 +109,10 @@ async function handleSave() {
         parent_id: resolvedParent,
         color: color.value,
       })
+      toastStore.success('Categoria criada.')
     }
     await financeStore.refreshCategories(true)
+    workspaceStore.markDirty(['overview', 'planning', 'cards', 'transactions'])
     modalOpen.value = false
   } catch (err) {
     formError.value = err instanceof ApiError ? err.message : 'Falha ao salvar categoria.'
@@ -121,6 +126,8 @@ async function toggleArchive(category: Category) {
   try {
     await categoriesApi.update(category.id, { is_archived: !category.is_archived })
     await financeStore.refreshCategories(true)
+    workspaceStore.markDirty(['overview', 'planning', 'cards', 'transactions'])
+    toastStore.success(category.is_archived ? 'Categoria reativada.' : 'Categoria arquivada.')
   } catch (err) {
     actionError.value = err instanceof ApiError ? err.message : 'Erro ao atualizar categoria.'
   }
@@ -132,6 +139,8 @@ async function handleDelete(category: Category) {
   try {
     await categoriesApi.remove(category.id)
     await financeStore.refreshCategories(true)
+    workspaceStore.markDirty(['overview', 'planning', 'cards', 'transactions'])
+    toastStore.success('Categoria excluída.')
   } catch (err) {
     actionError.value = err instanceof ApiError ? err.message : 'Erro ao excluir categoria.'
   }
@@ -159,14 +168,6 @@ async function handleDelete(category: Category) {
           />
           Mostrar arquivadas
         </label>
-        <button
-          type="button"
-          class="inline-flex items-center gap-2 rounded-lg bg-[#1C3294] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#142573]"
-          @click="openCreateModal('expense')"
-        >
-          <Plus class="h-4 w-4" :stroke-width="2" />
-          Nova categoria
-        </button>
       </div>
     </div>
 
@@ -213,15 +214,15 @@ async function handleDelete(category: Category) {
             :class="{ 'opacity-60': group.parent.is_archived }"
           >
             <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-2.5">
+              <div class="flex min-w-0 items-center gap-2.5">
                 <span
-                  class="h-2.5 w-2.5 rounded-full"
+                  class="h-2.5 w-2.5 shrink-0 rounded-full"
                   :style="{ backgroundColor: group.parent.color }"
                 />
-                <span class="text-sm font-semibold text-[#12151C]">{{ group.parent.name }}</span>
+                <span class="break-words text-sm font-semibold text-[#12151C]">{{ group.parent.name }}</span>
                 <span
                   v-if="group.parent.is_archived"
-                  class="rounded bg-[#ECEDF1] px-1.5 py-0.5 text-[11px] text-[#596070]"
+                  class="shrink-0 rounded bg-[#ECEDF1] px-1.5 py-0.5 text-[11px] text-[#596070]"
                 >
                   Arquivada
                 </span>
@@ -349,7 +350,7 @@ async function handleDelete(category: Category) {
             maxlength="120"
             required
             placeholder="Ex.: Alimentação, Moradia, Salário"
-            class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3.5 py-2 text-sm text-[#12151C] focus:border-[#1C3294] focus:bg-white focus:outline-none"
+            class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3.5 py-2 text-base text-[#12151C] focus:border-[#1C3294] focus:bg-white focus:outline-none sm:text-sm"
           />
         </div>
 
@@ -359,7 +360,7 @@ async function handleDelete(category: Category) {
           </label>
           <select
             v-model="parentId"
-            class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C] focus:border-[#1C3294] focus:bg-white focus:outline-none"
+            class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-base text-[#12151C] focus:border-[#1C3294] focus:bg-white focus:outline-none sm:text-sm"
           >
             <option value="">Categoria principal</option>
             <option v-for="parent in availableParents" :key="parent.id" :value="parent.id">

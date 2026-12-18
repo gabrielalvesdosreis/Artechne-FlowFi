@@ -4,6 +4,35 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo em p
 
 ---
 
+## [0.5.0] - 2026-12-18
+
+### Identidade Visual Oficial, Responsividade Completa, PF/PJ e Otimizações
+
+#### Identidade Visual e Ergonomia
+- Substituição da marca provisória pelo recorte transparente oficial da logo Artechne (`artechne-logo.png`) no cabeçalho, tela de login, favicons (`48x48`, `96x96`, `192x192`, `favicon.ico`, `apple-touch-icon.png`) e imagem Open Graph.
+- Transições suaves entre abas, modais, gavetas laterais, popovers e sistema global de notificações toast (`ToastHost`) para feedback imediato em ações de criação, edição, exclusão e pagamento.
+- Seleção de texto bloqueada em rótulos, títulos e botões da interface (`user-select: none`), mantendo cópia liberada em valores numéricos (`.font-mono-num`), campos editáveis e assinaturas/códigos.
+- Eliminação de botões duplicados em estados vazios e abertura direta do modal de primeira conta a partir de qualquer atalho `Criar primeira conta`.
+- Tutorial passo a passo em linguagem direta integrado à tela de `Backups e restauração`.
+
+#### Responsividade Completa (Desktop Amplo, Tablet e Mobile)
+- Ampliação da área útil em monitores desktop (container até `1840px` e gavetas até `1440px`), evitando desperdício de espaço lateral.
+- Suporte responsivo no GridStack (12 colunas no desktop, 6 colunas no tablet e 1 coluna no mobile) com proteção contra sobrescrita do layout de 12 colunas ao alternar resoluções.
+- Layout mobile dedicado (`360px` a `767px`) com navegação superior 2x2 sem corte de texto, gráficos com tooltips confinados e listas em cards substituindo tabelas estreitas em Lançamentos, Faturas, Contas e Backups.
+
+#### Regras Financeiras, PF/PJ e Formulários
+- Classificação `PF` (Pessoa Física) e `PJ` (Pessoa Jurídica) em **Contas** e **Cartões de Crédito**, com migração `0005` (`ownership_type`), alternador nos formulários, badges visuais e filtros por perfil.
+- Categoria obrigatória no backend e frontend para Lançamentos, Compromissos Mensais, Faturamentos Externos e Compras no Cartão, com criação rápida `+ Nova categoria` dentro do próprio seletor (`CategorySelectField`) e preenchimento seguro de registros legados nulos para `Outros` na migração `0005`.
+- Substituição de todos os seletores nativos do navegador pelos componentes editoriais em português `DatePickerField` (`DD/MM/AAAA`) e `MonthPickerField` (`MM/AAAA`), integrados à trava anti-fechamento acidental dos modais.
+
+#### Desempenho e Infraestrutura
+- Eliminação de consultas N+1 na listagem de cartões e na métrica de evolução de faturas via agregação SQL em lote.
+- Deduplicação de chamadas de metadados (`ensureMetadataLoaded`), invalidação granular por seção (`sectionVersions`) em vez de recarga global em cascata, pré-carregamento assíncrono de abas e remoção de `backdrop-blur`.
+- Ativação de `GZipMiddleware` e cache HTTP imutável de 1 ano para `/assets` estáticos compilados, preservando `Cache-Control: no-cache` no `index.html`.
+- Suporte seguro na engine SQLite do Alembic (`enforce_foreign_keys=False` durante recriação batch de tabelas + validação `PRAGMA foreign_key_check` pós-migração).
+
+---
+
 ## [0.4.1] - 2026-12-18
 
 ### Proteção contra Perda de Preenchimento em Modais

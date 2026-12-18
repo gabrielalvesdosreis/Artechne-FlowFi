@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onActivated, onDeactivated, onMounted, ref, watch } from 'vue'
 import {
   Check,
   Copy,
@@ -13,6 +13,7 @@ import {
 import BaseModal from '@/shared/components/BaseModal.vue'
 import EmptyState from '@/shared/components/EmptyState.vue'
 import { ApiError } from '@/shared/api/client'
+import { useToastStore } from '@/shared/stores/toastStore'
 import { useWorkspaceStore } from '@/app/stores/workspaceStore'
 import { useFinanceStore } from '@/modules/finance/stores/financeStore'
 import { analyticsApi, dashboardsApi } from '../api'
@@ -29,6 +30,10 @@ import {
 
 const financeStore = useFinanceStore()
 const workspaceStore = useWorkspaceStore()
+const toastStore = useToastStore()
+
+const isActiveTab = ref(true)
+let lastAppliedOverviewVersion = workspaceStore.sectionVersions.overview
 
 const dashboards = ref<Dashboard[]>([])
 const activeDashboardId = ref<number | null>(null)
@@ -54,6 +59,7 @@ const activeDashboard = computed(
 
 function flashStatus(message: string) {
   statusMessage.value = message
+  toastStore.success(message)
   window.setTimeout(() => {
     if (statusMessage.value === message) statusMessage.value = null
   }, 2400)
@@ -63,16 +69,16 @@ async function loadInitial() {
   loading.value = true
   errorMessage.value = null
   try {
-    const needsMetadata = financeStore.accounts.length === 0 && !financeStore.loadingMetadata
     const [dashList, metricList] = await Promise.all([
       dashboardsApi.list(),
       analyticsApi.listMetrics(),
-      needsMetadata ? financeStore.loadMetadata() : Promise.resolve(),
+      financeStore.ensureMetadataLoaded(),
     ])
     dashboards.value = dashList
     metrics.value = metricList
     const preferred = dashList.find((d) => d.is_default) ?? dashList[0]
     activeDashboardId.value = preferred?.id ?? null
+    lastAppliedOverviewVersion = workspaceStore.sectionVersions.overview
   } catch (err) {
     errorMessage.value = err instanceof ApiError ? err.message : 'Erro ao carregar dashboards.'
   } finally {
@@ -245,11 +251,26 @@ async function handleDeleteDashboard() {
 }
 
 watch(
-  () => workspaceStore.dataVersion,
-  () => {
-    globalFilterVersion.value += 1
+  () => workspaceStore.sectionVersions.overview,
+  (nextVer) => {
+    if (isActiveTab.value && nextVer !== lastAppliedOverviewVersion) {
+      lastAppliedOverviewVersion = nextVer
+      globalFilterVersion.value += 1
+    }
   },
 )
+
+onActivated(() => {
+  isActiveTab.value = true
+  if (workspaceStore.sectionVersions.overview !== lastAppliedOverviewVersion) {
+    lastAppliedOverviewVersion = workspaceStore.sectionVersions.overview
+    globalFilterVersion.value += 1
+  }
+})
+
+onDeactivated(() => {
+  isActiveTab.value = false
+})
 
 onMounted(() => {
   void loadInitial()
@@ -257,14 +278,14 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="space-y-5">
-    <div class="flex flex-wrap items-center justify-between gap-4 border-b border-[#DFE3EA] pb-3.5">
+  <div class="space-y-4 sm:space-y-5">
+    <div class="flex flex-col gap-3 border-b border-[#DFE3EA] pb-3.5 lg:flex-row lg:items-center lg:justify-between">
       <div class="flex flex-wrap items-center gap-1.5">
         <button
           v-for="dash in dashboards"
           :key="dash.id"
           type="button"
-          class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors"
+          class="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors"
           :class="
             activeDashboard?.id === dash.id
               ? 'bg-[#1C3294]/10 font-semibold text-[#1C3294]'
@@ -282,7 +303,7 @@ onMounted(() => {
 
         <button
           type="button"
-          class="inline-flex items-center gap-1 rounded-lg border border-dashed border-[#C7CEDB] px-2.5 py-1.5 text-xs font-medium text-[#596070] transition-colors hover:border-[#1C3294] hover:text-[#1C3294]"
+          class="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-dashed border-[#C7CEDB] px-2.5 py-1.5 text-xs font-medium text-[#596070] transition-colors hover:border-[#1C3294] hover:text-[#1C3294]"
           @click="openNewDashboardModal"
         >
           <Plus class="h-3.5 w-3.5" :stroke-width="1.8" />
@@ -300,9 +321,9 @@ onMounted(() => {
         </span>
 
         <button
-          v-if="activeDashboard"
+          v-if="activeDashboard && activeDashboard.widgets.length > 0"
           type="button"
-          class="inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-medium transition-colors"
+          class="inline-flex min-h-[40px] flex-1 items-center justify-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-medium transition-colors sm:min-h-0 sm:flex-none"
           :class="
             editMode
               ? 'border-[#1C3294] bg-[#1C3294]/10 text-[#1C3294]'
@@ -316,9 +337,9 @@ onMounted(() => {
         </button>
 
         <button
-          v-if="activeDashboard"
+          v-if="activeDashboard && activeDashboard.widgets.length > 0"
           type="button"
-          class="inline-flex items-center gap-1.5 rounded-lg bg-[#1C3294] px-3.5 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#142573]"
+          class="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#1C3294] px-3.5 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#142573] sm:min-h-0 sm:flex-none"
           @click="openCreateWidget"
         >
           <Plus class="h-4 w-4" :stroke-width="2" />
@@ -329,9 +350,9 @@ onMounted(() => {
 
     <div
       v-if="activeDashboard"
-      class="flex flex-wrap items-center justify-between gap-3 px-1"
+      class="flex flex-wrap items-center justify-between gap-3 px-0.5 sm:px-1"
     >
-      <div class="flex flex-wrap items-center gap-4">
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div class="flex items-center gap-2">
           <label for="global-period" class="text-xs font-semibold uppercase tracking-wider text-[#596070]">
             Período global
@@ -339,7 +360,7 @@ onMounted(() => {
           <select
             id="global-period"
             :value="activeDashboard.global_filters.date_preset"
-            class="rounded-lg border border-[#DFE3EA] bg-white px-2.5 py-1.5 text-xs font-medium text-[#12151C] focus:border-[#1C3294] focus:outline-none"
+            class="rounded-lg border border-[#DFE3EA] bg-white px-2.5 py-1.5 text-base font-medium text-[#12151C] focus:border-[#1C3294] focus:outline-none sm:text-xs"
             @change="updateGlobalFilterPreset(($event.target as HTMLSelectElement).value as DatePreset)"
           >
             <option value="current_month">Mês atual</option>
@@ -361,7 +382,7 @@ onMounted(() => {
         </label>
       </div>
 
-      <div class="flex items-center gap-1">
+      <div class="flex flex-wrap items-center gap-1">
         <button
           v-if="!activeDashboard.is_default"
           type="button"

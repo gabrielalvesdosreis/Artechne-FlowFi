@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import BaseModal from '@/shared/components/BaseModal.vue'
+import DatePickerField from '@/shared/components/DatePickerField.vue'
 import { ApiError } from '@/shared/api/client'
 import { centsToInputValue, parseBRLInputToCents, todayISODate } from '@/shared/utils/money'
 import { transactionsApi } from '../api'
@@ -18,7 +19,7 @@ const props = withDefaults(defineProps<Props>(), {
 
 const emit = defineEmits<{
   close: []
-  saved: []
+  saved: [message: string]
 }>()
 
 const financeStore = useFinanceStore()
@@ -99,10 +100,11 @@ async function handleSubmit() {
 
     if (props.editingLeg?.transfer_group_id) {
       await transactionsApi.updateTransfer(props.editingLeg.transfer_group_id, payload)
+      emit('saved', 'Transferência atualizada.')
     } else {
       await transactionsApi.createTransfer(payload)
+      emit('saved', 'Transferência registrada.')
     }
-    emit('saved')
     emit('close')
   } catch (err) {
     formError.value = err instanceof ApiError ? err.message : 'Erro ao salvar transferência.'
@@ -119,13 +121,13 @@ async function handleSubmit() {
     @close="emit('close')"
   >
     <form class="space-y-4" @submit.prevent="handleSubmit">
-      <div class="grid grid-cols-2 gap-4">
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <label class="mb-1.5 block text-xs font-semibold text-[#596070]">Conta de origem</label>
           <select
             v-model="sourceAccountId"
             required
-            class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C] focus:border-[#1C3294] focus:bg-white focus:outline-none"
+            class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-base text-[#12151C] focus:border-[#1C3294] focus:bg-white focus:outline-none sm:text-sm"
           >
             <option value="" disabled>Selecione...</option>
             <option v-for="acc in financeStore.activeAccounts" :key="acc.id" :value="acc.id">
@@ -139,7 +141,7 @@ async function handleSubmit() {
           <select
             v-model="destinationAccountId"
             required
-            class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C] focus:border-[#1C3294] focus:bg-white focus:outline-none"
+            class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-base text-[#12151C] focus:border-[#1C3294] focus:bg-white focus:outline-none sm:text-sm"
           >
             <option value="" disabled>Selecione...</option>
             <option v-for="acc in financeStore.activeAccounts" :key="acc.id" :value="acc.id">
@@ -149,7 +151,7 @@ async function handleSubmit() {
         </div>
       </div>
 
-      <div class="grid grid-cols-2 gap-4">
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <label class="mb-1.5 block text-xs font-semibold text-[#596070]">Valor (R$)</label>
           <input
@@ -158,17 +160,12 @@ async function handleSubmit() {
             inputmode="decimal"
             required
             placeholder="0,00"
-            class="font-mono-num w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3.5 py-2 text-sm text-[#12151C] placeholder-[#7B8292] focus:border-[#1C3294] focus:bg-white focus:outline-none"
+            class="font-mono-num w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3.5 py-2 text-base text-[#12151C] placeholder-[#7B8292] focus:border-[#1C3294] focus:bg-white focus:outline-none sm:text-sm"
           />
         </div>
         <div>
           <label class="mb-1.5 block text-xs font-semibold text-[#596070]">Data</label>
-          <input
-            v-model="occurredOn"
-            type="date"
-            required
-            class="font-mono-num w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3.5 py-2 text-sm text-[#12151C] focus:border-[#1C3294] focus:bg-white focus:outline-none"
-          />
+          <DatePickerField v-model="occurredOn" required aria-label="Data da transferência" />
         </div>
       </div>
 
@@ -179,16 +176,16 @@ async function handleSubmit() {
           type="text"
           maxlength="255"
           required
-          class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3.5 py-2 text-sm text-[#12151C] focus:border-[#1C3294] focus:bg-white focus:outline-none"
+          class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3.5 py-2 text-base text-[#12151C] focus:border-[#1C3294] focus:bg-white focus:outline-none sm:text-sm"
         />
       </div>
 
-      <div class="grid grid-cols-2 gap-4">
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <label class="mb-1.5 block text-xs font-semibold text-[#596070]">Status</label>
           <select
             v-model="status"
-            class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C] focus:border-[#1C3294] focus:bg-white focus:outline-none"
+            class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-base text-[#12151C] focus:border-[#1C3294] focus:bg-white focus:outline-none sm:text-sm"
           >
             <option value="settled">Efetivado</option>
             <option value="pending">Pendente</option>
@@ -200,7 +197,7 @@ async function handleSubmit() {
             v-model="notes"
             type="text"
             placeholder="Opcional"
-            class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3.5 py-2 text-sm text-[#12151C] placeholder-[#7B8292] focus:border-[#1C3294] focus:bg-white focus:outline-none"
+            class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3.5 py-2 text-base text-[#12151C] placeholder-[#7B8292] focus:border-[#1C3294] focus:bg-white focus:outline-none sm:text-sm"
           />
         </div>
       </div>

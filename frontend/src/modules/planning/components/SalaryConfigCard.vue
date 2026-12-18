@@ -2,7 +2,10 @@
 import { CalendarClock, CheckCircle2, Pencil, Wallet } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 import BaseModal from '@/shared/components/BaseModal.vue'
+import CategorySelectField from '@/shared/components/CategorySelectField.vue'
+import DatePickerField from '@/shared/components/DatePickerField.vue'
 import { ApiError } from '@/shared/api/client'
+import { useToastStore } from '@/shared/stores/toastStore'
 import { centsToInputValue, formatCentsToBRL, formatDateBR, parseBRLInputToCents } from '@/shared/utils/money'
 import { useFinanceStore } from '@/modules/finance/stores/financeStore'
 import { useWorkspaceStore } from '@/app/stores/workspaceStore'
@@ -21,6 +24,7 @@ const emit = defineEmits<{
 
 const financeStore = useFinanceStore()
 const workspaceStore = useWorkspaceStore()
+const toastStore = useToastStore()
 
 const editOpen = ref(false)
 const receiveOpen = ref(false)
@@ -41,9 +45,7 @@ const safetyBufferInput = ref('0,00')
 const receiveDate = ref(new Date().toISOString().slice(0, 10))
 const receiveAmountInput = ref('0,00')
 const receiveAccountId = ref<number | ''>('')
-const receiveCategoryId = ref<number | ''>('')
-
-const incomeCategories = computed(() => financeStore.categoriesByKind('income'))
+const receiveCategoryId = ref<number | null>(null)
 
 const paydaySummary = computed(() => {
   if (!props.salary) return 'Não configurado'
@@ -120,7 +122,7 @@ function openReceiveModal() {
   receiveDate.value = new Date().toISOString().slice(0, 10)
   receiveAmountInput.value = centsToInputValue(props.salary.amount_cents)
   receiveAccountId.value = props.salary.target_account_id
-  receiveCategoryId.value = ''
+  receiveCategoryId.value = financeStore.categoriesByKind('income')[0]?.id ?? null
   receiveOpen.value = true
 }
 
@@ -164,6 +166,7 @@ async function handleSaveSalary() {
       is_active: true,
     })
     editOpen.value = false
+    toastStore.success('Configuração de salário salva.')
     emit('updated')
   } catch (err) {
     errorMsg.value = err instanceof ApiError ? err.message : 'Erro ao salvar salário.'
@@ -186,10 +189,11 @@ async function handleReceiveSalary() {
       received_on: receiveDate.value,
       amount_cents: amountCents,
       account_id: receiveAccountId.value ? Number(receiveAccountId.value) : null,
-      category_id: receiveCategoryId.value ? Number(receiveCategoryId.value) : null,
+      category_id: receiveCategoryId.value ?? null,
     })
     receiveOpen.value = false
     receiveSuccess.value = `Recebimento de ${formatCentsToBRL(amountCents)} registrado na conta.`
+    toastStore.success(receiveSuccess.value)
     window.setTimeout(() => {
       receiveSuccess.value = null
     }, 3500)
@@ -204,13 +208,13 @@ async function handleReceiveSalary() {
 </script>
 
 <template>
-  <section class="surface-card rounded-2xl p-5">
-    <div class="flex flex-wrap items-start justify-between gap-3 border-b border-[#ECEDF1] pb-4">
-      <div>
+  <section class="surface-card rounded-2xl p-4 sm:p-5">
+    <div class="flex flex-col gap-3 border-b border-[#ECEDF1] pb-4 sm:flex-row sm:items-start sm:justify-between">
+      <div class="min-w-0">
         <p class="text-[11px] font-semibold uppercase tracking-wider text-[#596070]">
           Renda principal
         </p>
-        <h2 class="mt-0.5 text-base font-bold text-[#12151C]">
+        <h2 class="mt-0.5 break-words text-base font-bold text-[#12151C]">
           {{ salary ? salary.name : 'Salário não configurado' }}
         </h2>
       </div>
@@ -219,18 +223,18 @@ async function handleReceiveSalary() {
         <button
           v-if="salary"
           type="button"
-          class="inline-flex items-center gap-1.5 rounded-lg bg-[#157A4B] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#11633D]"
+          class="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#157A4B] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#11633D] sm:min-h-0 sm:flex-none"
           @click="openReceiveModal"
         >
-          <CheckCircle2 class="h-3.5 w-3.5" :stroke-width="2" />
+          <CheckCircle2 class="h-3.5 w-3.5 shrink-0" :stroke-width="2" />
           Caiu o salário
         </button>
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 rounded-lg border border-[#DFE3EA] bg-white px-3 py-1.5 text-xs font-semibold text-[#12151C] transition-colors hover:bg-[#ECEDF1]"
+          class="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#DFE3EA] bg-white px-3 py-1.5 text-xs font-semibold text-[#12151C] transition-colors hover:bg-[#ECEDF1] sm:min-h-0 sm:flex-none"
           @click="openEditModal"
         >
-          <Pencil class="h-3.5 w-3.5 text-[#1C3294]" :stroke-width="1.8" />
+          <Pencil class="h-3.5 w-3.5 shrink-0 text-[#1C3294]" :stroke-width="1.8" />
           {{ salary ? 'Editar salário' : 'Configurar salário' }}
         </button>
       </div>
@@ -287,7 +291,7 @@ async function handleReceiveSalary() {
         v-if="financeStore.activeAccounts.length === 0"
         type="button"
         class="rounded-lg bg-[#1C3294] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#142573]"
-        @click="workspaceStore.openDrawer('accounts')"
+        @click="workspaceStore.openCreateFirstAccount()"
       >
         Cadastrar conta primeiro
       </button>
@@ -302,7 +306,7 @@ async function handleReceiveSalary() {
               v-model="name"
               type="text"
               required
-              class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C] focus:border-[#1C3294] focus:bg-white focus:outline-none"
+              class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-base text-[#12151C] focus:border-[#1C3294] focus:bg-white focus:outline-none sm:text-sm"
             />
           </div>
           <div>
@@ -312,7 +316,7 @@ async function handleReceiveSalary() {
               type="text"
               inputmode="decimal"
               required
-              class="font-mono-num w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C] focus:border-[#1C3294] focus:bg-white focus:outline-none"
+              class="font-mono-num w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-base text-[#12151C] focus:border-[#1C3294] focus:bg-white focus:outline-none sm:text-sm"
             />
           </div>
         </div>
@@ -323,7 +327,7 @@ async function handleReceiveSalary() {
             <select
               v-model="targetAccountId"
               required
-              class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C] focus:border-[#1C3294] focus:bg-white focus:outline-none"
+              class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-base text-[#12151C] focus:border-[#1C3294] focus:bg-white focus:outline-none sm:text-sm"
             >
               <option value="" disabled>Selecione uma conta</option>
               <option v-for="acc in financeStore.activeAccounts" :key="acc.id" :value="acc.id">
@@ -337,7 +341,7 @@ async function handleReceiveSalary() {
             </label>
             <select
               v-model="paydayRule"
-              class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C] focus:border-[#1C3294] focus:bg-white focus:outline-none"
+              class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-base text-[#12151C] focus:border-[#1C3294] focus:bg-white focus:outline-none sm:text-sm"
             >
               <option value="manual">Em aberto (preencher quando cair)</option>
               <option value="fixed_day">Dia fixo do mês</option>
@@ -357,18 +361,14 @@ async function handleReceiveSalary() {
               min="1"
               :max="paydayRule === 'business_day' ? 23 : 31"
               required
-              class="font-mono-num w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C]"
+              class="font-mono-num w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-base text-[#12151C] sm:text-sm"
             />
           </div>
           <div>
             <label class="mb-1 block text-xs font-semibold text-[#596070]">
               Data prevista opcional
             </label>
-            <input
-              v-model="nextPaydayOn"
-              type="date"
-              class="font-mono-num w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C]"
-            />
+            <DatePickerField v-model="nextPaydayOn" clearable aria-label="Data prevista opcional" />
           </div>
         </div>
 
@@ -376,11 +376,7 @@ async function handleReceiveSalary() {
           <label class="mb-1 block text-xs font-semibold text-[#596070]">
             Data prevista manual (pode deixar em branco e preencher depois)
           </label>
-          <input
-            v-model="nextPaydayOn"
-            type="date"
-            class="font-mono-num w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C]"
-          />
+          <DatePickerField v-model="nextPaydayOn" clearable aria-label="Data prevista manual" />
         </div>
 
         <div class="grid gap-3 sm:grid-cols-2">
@@ -390,7 +386,7 @@ async function handleReceiveSalary() {
             </label>
             <select
               v-model="reserveStrategy"
-              class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C]"
+              class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-base text-[#12151C] sm:text-sm"
             >
               <option value="surplus">Investir toda a sobra após compromissos</option>
               <option value="fixed_amount">Separar meta fixa em R$</option>
@@ -405,7 +401,7 @@ async function handleReceiveSalary() {
               v-model="safetyBufferInput"
               type="text"
               inputmode="decimal"
-              class="font-mono-num w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C]"
+              class="font-mono-num w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-base text-[#12151C] sm:text-sm"
             />
           </div>
         </div>
@@ -457,12 +453,7 @@ async function handleReceiveSalary() {
         <div class="grid gap-3 sm:grid-cols-2">
           <div>
             <label class="mb-1 block text-xs font-semibold text-[#596070]">Data em que caiu</label>
-            <input
-              v-model="receiveDate"
-              type="date"
-              required
-              class="font-mono-num w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C]"
-            />
+            <DatePickerField v-model="receiveDate" required aria-label="Data do recebimento" />
           </div>
           <div>
             <label class="mb-1 block text-xs font-semibold text-[#596070]">Valor recebido (R$)</label>
@@ -471,36 +462,30 @@ async function handleReceiveSalary() {
               type="text"
               inputmode="decimal"
               required
-              class="font-mono-num w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C]"
+              class="font-mono-num w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-base text-[#12151C] sm:text-sm"
             />
           </div>
         </div>
 
-        <div class="grid gap-3 sm:grid-cols-2">
-          <div>
-            <label class="mb-1 block text-xs font-semibold text-[#596070]">Conta</label>
-            <select
-              v-model="receiveAccountId"
-              class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C]"
-            >
-              <option v-for="acc in financeStore.activeAccounts" :key="acc.id" :value="acc.id">
-                {{ acc.name }}
-              </option>
-            </select>
-          </div>
-          <div>
-            <label class="mb-1 block text-xs font-semibold text-[#596070]">Categoria (opcional)</label>
-            <select
-              v-model="receiveCategoryId"
-              class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C]"
-            >
-              <option value="">Sem categoria</option>
-              <option v-for="cat in incomeCategories" :key="cat.id" :value="cat.id">
-                {{ cat.name }}
-              </option>
-            </select>
-          </div>
+        <div>
+          <label class="mb-1 block text-xs font-semibold text-[#596070]">Conta</label>
+          <select
+            v-model="receiveAccountId"
+            class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-base text-[#12151C] sm:text-sm"
+          >
+            <option v-for="acc in financeStore.activeAccounts" :key="acc.id" :value="acc.id">
+              {{ acc.name }}
+            </option>
+          </select>
         </div>
+
+        <CategorySelectField
+          v-model="receiveCategoryId"
+          kind="income"
+          label="Categoria (padrão: Salário)"
+          :required="false"
+          placeholder="Usar categoria padrão Salário"
+        />
 
         <p
           v-if="errorMsg"

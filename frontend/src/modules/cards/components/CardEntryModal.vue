@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import BaseModal from '@/shared/components/BaseModal.vue'
+import CategorySelectField from '@/shared/components/CategorySelectField.vue'
+import DatePickerField from '@/shared/components/DatePickerField.vue'
+import MonthPickerField from '@/shared/components/MonthPickerField.vue'
 import { ApiError } from '@/shared/api/client'
 import { formatCentsToBRL, parseBRLInputToCents } from '@/shared/utils/money'
 import { useFinanceStore } from '@/modules/finance/stores/financeStore'
@@ -26,7 +29,7 @@ const financeStore = useFinanceStore()
 
 const cardId = ref<number>(0)
 const description = ref('')
-const categoryId = ref<number | ''>('')
+const categoryId = ref<number | null>(null)
 const amountMode = ref<CardPurchaseAmountMode>('total')
 const amountInput = ref('0,00')
 const installmentTotal = ref(1)
@@ -37,7 +40,6 @@ const notes = ref('')
 const saving = ref(false)
 const errorMsg = ref<string | null>(null)
 
-const expenseCategories = computed(() => financeStore.categoriesByKind('expense'))
 const selectedCard = computed(
   () => props.cards.find((c) => c.id === cardId.value) ?? props.cards[0] ?? null,
 )
@@ -65,7 +67,7 @@ watch(
     errorMsg.value = null
     cardId.value = props.defaultCardId ?? props.cards[0]?.id ?? 0
     description.value = ''
-    categoryId.value = ''
+    categoryId.value = financeStore.categoriesByKind('expense')[0]?.id ?? null
     amountMode.value = 'total'
     amountInput.value = '0,00'
     installmentTotal.value = 1
@@ -93,6 +95,10 @@ async function handleSubmit() {
     errorMsg.value = 'Cadastre um cartão antes de registrar compras.'
     return
   }
+  if (categoryId.value === null) {
+    errorMsg.value = 'Selecione ou crie uma categoria obrigatória.'
+    return
+  }
   const cents = parseBRLInputToCents(amountInput.value)
   if (cents === null || cents <= 0) {
     errorMsg.value = 'Informe um valor válido maior que zero.'
@@ -108,7 +114,7 @@ async function handleSubmit() {
   try {
     const created = await cardsApi.createEntry(selectedCard.value.id, {
       description: description.value.trim(),
-      category_id: categoryId.value ? Number(categoryId.value) : null,
+      category_id: categoryId.value,
       amount_mode: amountMode.value,
       amount_cents: cents,
       installment_total: parcels,
@@ -139,7 +145,7 @@ async function handleSubmit() {
           <label class="mb-1 block text-xs font-semibold text-[#596070]">Cartão</label>
           <select
             v-model="cardId"
-            class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C]"
+            class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-base text-[#12151C] sm:text-sm"
           >
             <option v-for="c in cards" :key="c.id" :value="c.id">
               {{ c.name }} (fecha dia {{ c.closing_day }})
@@ -154,7 +160,7 @@ async function handleSubmit() {
             required
             maxlength="255"
             placeholder="Ex.: Notebook, Mercado, Assinatura"
-            class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C]"
+            class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-base text-[#12151C] sm:text-sm"
           />
         </div>
       </div>
@@ -164,7 +170,7 @@ async function handleSubmit() {
         <div class="grid grid-cols-2 gap-1.5 rounded-xl bg-[#ECEDF1] p-1">
           <button
             type="button"
-            class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors"
+            class="rounded-lg px-2.5 py-2 text-xs font-semibold transition-colors sm:px-3 sm:py-1.5"
             :class="
               amountMode === 'total'
                 ? 'bg-white text-[#1C3294] shadow-xs'
@@ -176,7 +182,7 @@ async function handleSubmit() {
           </button>
           <button
             type="button"
-            class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors"
+            class="rounded-lg px-2.5 py-2 text-xs font-semibold transition-colors sm:px-3 sm:py-1.5"
             :class="
               amountMode === 'installment'
                 ? 'bg-white text-[#1C3294] shadow-xs'
@@ -189,7 +195,7 @@ async function handleSubmit() {
         </div>
       </div>
 
-      <div class="grid gap-3 sm:grid-cols-3">
+      <div class="grid gap-3 sm:grid-cols-2">
         <div>
           <label class="mb-1 block text-xs font-semibold text-[#596070]">
             {{ amountMode === 'total' ? 'Valor total (R$)' : 'Valor da parcela (R$)' }}
@@ -199,7 +205,7 @@ async function handleSubmit() {
             type="text"
             inputmode="decimal"
             required
-            class="font-mono-num w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C]"
+            class="font-mono-num w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-base text-[#12151C] sm:text-sm"
           />
         </div>
         <div>
@@ -210,22 +216,12 @@ async function handleSubmit() {
             min="1"
             max="48"
             required
-            class="font-mono-num w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C]"
+            class="font-mono-num w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-base text-[#12151C] sm:text-sm"
           />
         </div>
-        <div>
-          <label class="mb-1 block text-xs font-semibold text-[#596070]">Categoria (opcional)</label>
-          <select
-            v-model="categoryId"
-            class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C]"
-          >
-            <option value="">Sem categoria</option>
-            <option v-for="cat in expenseCategories" :key="cat.id" :value="cat.id">
-              {{ cat.parent_name ? `${cat.parent_name}: ${cat.name}` : cat.name }}
-            </option>
-          </select>
-        </div>
       </div>
+
+      <CategorySelectField v-model="categoryId" kind="expense" label="Categoria" required />
 
       <div
         v-if="livePreview"
@@ -260,15 +256,10 @@ async function handleSubmit() {
       <div class="grid gap-3 sm:grid-cols-2">
         <div>
           <label class="mb-1 block text-xs font-semibold text-[#596070]">Data da compra</label>
-          <input
-            v-model="purchasedOn"
-            type="date"
-            required
-            class="font-mono-num w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C]"
-          />
+          <DatePickerField v-model="purchasedOn" required aria-label="Data da compra" />
         </div>
         <div>
-          <div class="mb-1 flex items-center justify-between">
+          <div class="mb-1 flex items-center justify-between gap-2">
             <label class="text-xs font-semibold text-[#596070]">Mês da 1ª fatura</label>
             <button
               v-if="manualMonthEdited"
@@ -279,12 +270,10 @@ async function handleSubmit() {
               Calcular automático
             </button>
           </div>
-          <input
+          <MonthPickerField
             v-model="statementMonth"
-            type="month"
-            required
-            class="font-mono-num w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C]"
-            @input="manualMonthEdited = true"
+            aria-label="Mês da primeira fatura"
+            @update:model-value="manualMonthEdited = true"
           />
         </div>
       </div>
@@ -295,7 +284,7 @@ async function handleSubmit() {
           v-model="notes"
           type="text"
           maxlength="2000"
-          class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C]"
+          class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-base text-[#12151C] sm:text-sm"
         />
       </div>
 

@@ -22,11 +22,13 @@ describe('buildEChartsOption', () => {
 
     const donutOpt = buildEChartsOption(breakdown, defaultVisual)
     const donutSeries = donutOpt?.series as Array<{ type: string; radius: string[] }>
+    expect((donutOpt?.tooltip as { confine?: boolean })?.confine).toBe(true)
     expect(donutSeries[0].type).toBe('pie')
     expect(donutSeries[0].radius).toEqual(['48%', '76%'])
 
     const barOpt = buildEChartsOption(breakdown, { ...defaultVisual, chart_type: 'bar' })
     const barSeries = barOpt?.series as Array<{ type: string }>
+    expect((barOpt?.tooltip as { confine?: boolean })?.confine).toBe(true)
     expect(barSeries[0].type).toBe('bar')
   })
 
@@ -44,6 +46,7 @@ describe('buildEChartsOption', () => {
       areaStyle?: unknown
       data: number[]
     }>
+    expect((areaOpt?.tooltip as { confine?: boolean })?.confine).toBe(true)
     expect(areaSeries[0].type).toBe('line')
     expect(areaSeries[0].areaStyle).toBeDefined()
     expect(areaSeries[0].data).toEqual([3000, 2000])

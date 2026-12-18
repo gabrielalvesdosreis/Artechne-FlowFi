@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { ref, watch } from 'vue'
 import BaseModal from '@/shared/components/BaseModal.vue'
+import CategorySelectField from '@/shared/components/CategorySelectField.vue'
+import DatePickerField from '@/shared/components/DatePickerField.vue'
 import { ApiError } from '@/shared/api/client'
 import { centsToInputValue, parseBRLInputToCents } from '@/shared/utils/money'
 import { useFinanceStore } from '@/modules/finance/stores/financeStore'
@@ -26,12 +28,10 @@ const financeStore = useFinanceStore()
 const accountId = ref<number | ''>('')
 const paidOn = ref(new Date().toISOString().slice(0, 10))
 const amountInput = ref('0,00')
-const categoryId = ref<number | ''>('')
+const categoryId = ref<number | null>(null)
 const notes = ref('')
 const saving = ref(false)
 const errorMsg = ref<string | null>(null)
-
-const expenseCategories = computed(() => financeStore.categoriesByKind('expense'))
 
 watch(
   () => [props.open, props.card, props.cycle] as const,
@@ -41,7 +41,7 @@ watch(
     accountId.value = card.default_account_id ?? financeStore.activeAccounts[0]?.id ?? ''
     paidOn.value = new Date().toISOString().slice(0, 10)
     amountInput.value = centsToInputValue(cycle.total_cents)
-    categoryId.value = ''
+    categoryId.value = financeStore.categoriesByKind('expense')[0]?.id ?? null
     notes.value = ''
   },
   { immediate: true },
@@ -66,7 +66,7 @@ async function handleSubmit() {
       account_id: Number(accountId.value),
       paid_on: paidOn.value,
       amount_cents: amountCents,
-      category_id: categoryId.value ? Number(categoryId.value) : null,
+      category_id: categoryId.value ?? null,
       notes: notes.value.trim() || null,
     })
     emit('paid')
@@ -102,7 +102,7 @@ async function handleSubmit() {
           <select
             v-model="accountId"
             required
-            class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C]"
+            class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-base text-[#12151C] sm:text-sm"
           >
             <option value="">Selecione uma conta</option>
             <option v-for="acc in financeStore.activeAccounts" :key="acc.id" :value="acc.id">
@@ -112,39 +112,28 @@ async function handleSubmit() {
         </div>
         <div>
           <label class="mb-1 block text-xs font-semibold text-[#596070]">Data do pagamento</label>
-          <input
-            v-model="paidOn"
-            type="date"
-            required
-            class="font-mono-num w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C]"
-          />
+          <DatePickerField v-model="paidOn" required aria-label="Data do pagamento" />
         </div>
       </div>
 
-      <div class="grid gap-3 sm:grid-cols-2">
-        <div>
-          <label class="mb-1 block text-xs font-semibold text-[#596070]">Valor pago (R$)</label>
-          <input
-            v-model="amountInput"
-            type="text"
-            inputmode="decimal"
-            required
-            class="font-mono-num w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C]"
-          />
-        </div>
-        <div>
-          <label class="mb-1 block text-xs font-semibold text-[#596070]">Categoria bancária (opcional)</label>
-          <select
-            v-model="categoryId"
-            class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C]"
-          >
-            <option value="">Sem categoria</option>
-            <option v-for="cat in expenseCategories" :key="cat.id" :value="cat.id">
-              {{ cat.parent_name ? `${cat.parent_name}: ${cat.name}` : cat.name }}
-            </option>
-          </select>
-        </div>
+      <div>
+        <label class="mb-1 block text-xs font-semibold text-[#596070]">Valor pago (R$)</label>
+        <input
+          v-model="amountInput"
+          type="text"
+          inputmode="decimal"
+          required
+          class="font-mono-num w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-base text-[#12151C] sm:text-sm"
+        />
       </div>
+
+      <CategorySelectField
+        v-model="categoryId"
+        kind="expense"
+        label="Categoria bancária (padrão: Pagamento de Fatura)"
+        :required="false"
+        placeholder="Usar padrão: Pagamento de Fatura"
+      />
 
       <div>
         <label class="mb-1 block text-xs font-semibold text-[#596070]">Observações (opcional)</label>
@@ -152,7 +141,7 @@ async function handleSubmit() {
           v-model="notes"
           type="text"
           maxlength="2000"
-          class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C]"
+          class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-base text-[#12151C] sm:text-sm"
         />
       </div>
 
@@ -176,7 +165,7 @@ async function handleSubmit() {
           :disabled="saving"
           class="rounded-lg bg-[#157A4B] px-4 py-2 text-sm font-semibold text-white hover:bg-[#11643D] disabled:opacity-50"
         >
-          {{ saving ? 'Registrando...' : 'Confirmar pagamento' }}
+          {{ saving ? 'Quitando...' : 'Confirmar pagamento' }}
         </button>
       </div>
     </form>

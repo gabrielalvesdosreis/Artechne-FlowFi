@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref, watch } from 'vue'
+import { computed, onActivated, onDeactivated, onMounted, reactive, ref, watch } from 'vue'
 import { ArrowLeftRight, Pencil, Plus, ReceiptText, RotateCcw, Search, Trash2 } from '@lucide/vue'
+import DatePickerField from '@/shared/components/DatePickerField.vue'
 import EmptyState from '@/shared/components/EmptyState.vue'
 import { ApiError } from '@/shared/api/client'
+import { useToastStore } from '@/shared/stores/toastStore'
 import { formatCentsToBRL, formatDateBR } from '@/shared/utils/money'
 import { useWorkspaceStore } from '@/app/stores/workspaceStore'
 import { usePlanningStore } from '@/modules/planning/planningStore'
@@ -15,6 +17,10 @@ import type { Transaction, TransactionStatus, TransactionType } from '../types'
 const financeStore = useFinanceStore()
 const workspaceStore = useWorkspaceStore()
 const planningStore = usePlanningStore()
+const toastStore = useToastStore()
+
+const isActiveTab = ref(true)
+let lastLoadedVersion = workspaceStore.sectionVersions.transactions
 
 const transactions = ref<Transaction[]>([])
 const total = ref(0)
@@ -39,6 +45,19 @@ const filters = reactive<{
   search: '',
 })
 
+const hasActiveFilters = computed(
+  () =>
+    Boolean(
+      filters.date_from ||
+        filters.date_to ||
+        filters.account_id !== '' ||
+        filters.category_id !== '' ||
+        filters.type ||
+        filters.status ||
+        filters.search.trim(),
+    ),
+)
+
 const txModalOpen = ref(false)
 const editingTx = ref<Transaction | null>(null)
 const transferModalOpen = ref(false)
@@ -61,6 +80,7 @@ async function loadTransactions() {
     })
     transactions.value = res.items
     total.value = res.total
+    lastLoadedVersion = workspaceStore.sectionVersions.transactions
   } catch (err) {
     errorMessage.value = err instanceof ApiError ? err.message : 'Erro ao carregar lançamentos.'
   } finally {
@@ -99,20 +119,23 @@ function openEdit(tx: Transaction) {
   }
 }
 
-async function handleSaved() {
+async function handleSaved(message?: string) {
   await Promise.all([
     loadTransactions(),
     financeStore.refreshAccounts(true),
     planningStore.refreshAll(),
   ])
-  workspaceStore.notifyDataChanged()
+  workspaceStore.markDirty(['overview', 'planning', 'cards'], 'transactions')
+  if (message) toastStore.success(message)
 }
 
 async function toggleStatus(tx: Transaction) {
   const nextStatus: TransactionStatus = tx.status === 'settled' ? 'pending' : 'settled'
   try {
     await transactionsApi.update(tx.id, { status: nextStatus })
-    await handleSaved()
+    await handleSaved(
+      nextStatus === 'settled' ? 'Lançamento efetivado.' : 'Lançamento marcado como pendente.',
+    )
   } catch (err) {
     errorMessage.value = err instanceof ApiError ? err.message : 'Erro ao atualizar status.'
   }
@@ -126,41 +149,56 @@ async function handleDelete(tx: Transaction) {
   if (!window.confirm(msg)) return
   try {
     await transactionsApi.remove(tx.id)
-    await handleSaved()
+    await handleSaved(tx.type === 'transfer' ? 'Transferência excluída.' : 'Lançamento excluído.')
   } catch (err) {
     errorMessage.value = err instanceof ApiError ? err.message : 'Erro ao excluir lançamento.'
   }
 }
 
-onMounted(async () => {
-  await Promise.all([
-    financeStore.accounts.length ? Promise.resolve() : financeStore.loadMetadata(),
-    loadTransactions(),
-  ])
-})
-
 watch(
-  () => workspaceStore.dataVersion,
-  () => {
-    void loadTransactions()
+  () => workspaceStore.sectionVersions.transactions,
+  (nextVer) => {
+    if (isActiveTab.value && nextVer !== lastLoadedVersion) {
+      void loadTransactions()
+    }
   },
 )
+
+onActivated(() => {
+  isActiveTab.value = true
+  if (workspaceStore.sectionVersions.transactions !== lastLoadedVersion) {
+    void loadTransactions()
+  }
+})
+
+onDeactivated(() => {
+  isActiveTab.value = false
+})
+
+onMounted(async () => {
+  await Promise.all([financeStore.ensureMetadataLoaded(), loadTransactions()])
+})
 </script>
 
 <template>
-  <div class="space-y-5">
-    <div class="flex flex-wrap items-end justify-between gap-4 border-b border-[#DFE3EA] pb-4">
-      <div>
-        <h1 class="text-2xl font-bold tracking-tight text-[#12151C]">Lançamentos</h1>
+  <div class="space-y-4 sm:space-y-5">
+    <div class="flex flex-col gap-3 border-b border-[#DFE3EA] pb-4 sm:flex-row sm:items-end sm:justify-between">
+      <div class="min-w-0">
+        <h1 class="break-words text-xl font-bold tracking-tight text-[#12151C] sm:text-2xl">
+          Lançamentos
+        </h1>
         <p class="mt-1 text-sm text-[#596070]">
           Receitas, despesas e transferências entre contas com atualização imediata de saldos.
         </p>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2.5">
+      <div
+        v-if="financeStore.activeAccounts.length > 0 && (transactions.length > 0 || hasActiveFilters)"
+        class="flex flex-wrap items-center gap-2.5"
+      >
         <button
           type="button"
-          class="inline-flex items-center gap-2 rounded-lg border border-[#DFE3EA] bg-white px-3.5 py-2 text-sm font-medium text-[#12151C] transition-colors hover:bg-[#ECEDF1] disabled:opacity-50"
+          class="inline-flex min-h-[40px] flex-1 items-center justify-center gap-2 rounded-lg border border-[#DFE3EA] bg-white px-3.5 py-2 text-sm font-medium text-[#12151C] transition-colors hover:bg-[#ECEDF1] disabled:opacity-50 sm:min-h-0 sm:flex-none"
           :disabled="financeStore.activeAccounts.length < 2"
           :title="
             financeStore.activeAccounts.length < 2
@@ -174,8 +212,7 @@ watch(
         </button>
         <button
           type="button"
-          class="inline-flex items-center gap-2 rounded-lg bg-[#1C3294] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#142573] disabled:opacity-50"
-          :disabled="financeStore.activeAccounts.length === 0"
+          class="inline-flex min-h-[40px] flex-1 items-center justify-center gap-2 rounded-lg bg-[#1C3294] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#142573] sm:min-h-0 sm:flex-none"
           @click="openCreateTransaction"
         >
           <Plus class="h-4 w-4" :stroke-width="2" />
@@ -185,21 +222,21 @@ watch(
     </div>
 
     <div class="space-y-3 border-b border-[#DFE3EA] pb-4">
-      <div class="flex flex-wrap gap-2.5">
-        <div class="relative min-w-[220px] flex-[2]">
+      <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-6">
+        <div class="relative sm:col-span-2 lg:col-span-2">
           <Search class="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-[#7B8292]" :stroke-width="1.8" />
           <input
             v-model="filters.search"
             type="text"
             placeholder="Buscar descrição ou observação..."
-            class="w-full rounded-lg border border-[#DFE3EA] bg-white py-2 pr-3 pl-9 text-sm text-[#12151C] placeholder-[#7B8292] focus:border-[#1C3294] focus:outline-none"
+            class="w-full rounded-lg border border-[#DFE3EA] bg-white py-2 pr-3 pl-9 text-base text-[#12151C] placeholder-[#7B8292] focus:border-[#1C3294] focus:outline-none sm:text-sm"
             @keyup.enter="loadTransactions"
           />
         </div>
 
         <select
           v-model="filters.account_id"
-          class="min-w-[165px] flex-1 rounded-lg border border-[#DFE3EA] bg-white px-3 py-2 text-sm text-[#12151C] focus:border-[#1C3294] focus:outline-none"
+          class="w-full rounded-lg border border-[#DFE3EA] bg-white px-3 py-2 text-base text-[#12151C] focus:border-[#1C3294] focus:outline-none sm:text-sm"
           @change="loadTransactions"
         >
           <option value="">Todas as contas</option>
@@ -210,7 +247,7 @@ watch(
 
         <select
           v-model="filters.category_id"
-          class="min-w-[175px] flex-1 rounded-lg border border-[#DFE3EA] bg-white px-3 py-2 text-sm text-[#12151C] focus:border-[#1C3294] focus:outline-none"
+          class="w-full rounded-lg border border-[#DFE3EA] bg-white px-3 py-2 text-base text-[#12151C] focus:border-[#1C3294] focus:outline-none sm:text-sm"
           @change="loadTransactions"
         >
           <option value="">Todas categorias</option>
@@ -221,7 +258,7 @@ watch(
 
         <select
           v-model="filters.type"
-          class="min-w-[130px] flex-1 rounded-lg border border-[#DFE3EA] bg-white px-3 py-2 text-sm text-[#12151C] focus:border-[#1C3294] focus:outline-none"
+          class="w-full rounded-lg border border-[#DFE3EA] bg-white px-3 py-2 text-base text-[#12151C] focus:border-[#1C3294] focus:outline-none sm:text-sm"
           @change="loadTransactions"
         >
           <option value="">Todos tipos</option>
@@ -232,7 +269,7 @@ watch(
 
         <select
           v-model="filters.status"
-          class="min-w-[135px] flex-1 rounded-lg border border-[#DFE3EA] bg-white px-3 py-2 text-sm text-[#12151C] focus:border-[#1C3294] focus:outline-none"
+          class="w-full rounded-lg border border-[#DFE3EA] bg-white px-3 py-2 text-base text-[#12151C] focus:border-[#1C3294] focus:outline-none sm:text-sm"
           @change="loadTransactions"
         >
           <option value="">Todos status</option>
@@ -241,27 +278,34 @@ watch(
         </select>
       </div>
 
-      <div class="flex flex-wrap items-center gap-3">
+      <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:flex lg:items-center lg:gap-3">
         <div class="flex items-center gap-2 text-xs text-[#596070]">
-          <span>De</span>
-          <input
-            v-model="filters.date_from"
-            type="date"
-            class="font-mono-num rounded-lg border border-[#DFE3EA] bg-white px-2.5 py-1.5 text-xs text-[#12151C]"
-            @change="loadTransactions"
-          />
-          <span>até</span>
-          <input
-            v-model="filters.date_to"
-            type="date"
-            class="font-mono-num rounded-lg border border-[#DFE3EA] bg-white px-2.5 py-1.5 text-xs text-[#12151C]"
-            @change="loadTransactions"
-          />
+          <span class="shrink-0">De</span>
+          <div class="flex-1 sm:w-40 lg:flex-none">
+            <DatePickerField
+              v-model="filters.date_from"
+              clearable
+              aria-label="Filtrar data inicial"
+              @update:model-value="loadTransactions"
+            />
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 text-xs text-[#596070]">
+          <span class="shrink-0">Até</span>
+          <div class="flex-1 sm:w-40 lg:flex-none">
+            <DatePickerField
+              v-model="filters.date_to"
+              clearable
+              aria-label="Filtrar data final"
+              @update:model-value="loadTransactions"
+            />
+          </div>
         </div>
 
         <button
           type="button"
-          class="ml-auto inline-flex items-center gap-1.5 rounded-lg bg-[#ECEDF1] px-3 py-1.5 text-xs font-medium text-[#596070] hover:bg-[#E4E7EE] hover:text-[#12151C]"
+          class="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg bg-[#ECEDF1] px-3 py-1.5 text-xs font-medium text-[#596070] hover:bg-[#E4E7EE] hover:text-[#12151C] lg:ml-auto lg:min-h-0"
           @click="resetFilters"
         >
           <RotateCcw class="h-3.5 w-3.5" :stroke-width="1.8" />
@@ -288,28 +332,129 @@ watch(
       "
     >
       <template #action>
-        <button
-          v-if="financeStore.activeAccounts.length > 0"
-          type="button"
-          class="inline-flex items-center gap-2 rounded-lg bg-[#1C3294] px-4 py-2 text-sm font-semibold text-white hover:bg-[#142573]"
-          @click="openCreateTransaction"
-        >
-          <Plus class="h-4 w-4" :stroke-width="2" />
-          Registrar lançamento
-        </button>
+        <div v-if="financeStore.activeAccounts.length > 0" class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            class="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-[#1C3294] px-4 py-2 text-sm font-semibold text-white hover:bg-[#142573]"
+            @click="openCreateTransaction"
+          >
+            <Plus class="h-4 w-4" :stroke-width="2" />
+            Registrar lançamento
+          </button>
+          <button
+            v-if="financeStore.activeAccounts.length >= 2 && !hasActiveFilters"
+            type="button"
+            class="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-[#DFE3EA] bg-white px-4 py-2 text-sm font-medium text-[#12151C] hover:bg-[#ECEDF1]"
+            @click="openCreateTransfer"
+          >
+            <ArrowLeftRight class="h-4 w-4 text-[#1C3294]" :stroke-width="1.8" />
+            Nova transferência
+          </button>
+        </div>
         <button
           v-else
           type="button"
-          class="inline-flex items-center gap-2 rounded-lg bg-[#1C3294] px-4 py-2 text-sm font-semibold text-white hover:bg-[#142573]"
-          @click="workspaceStore.openDrawer('accounts')"
+          class="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-[#1C3294] px-4 py-2 text-sm font-semibold text-white hover:bg-[#142573]"
+          @click="workspaceStore.openCreateFirstAccount()"
         >
+          <Plus class="h-4 w-4" :stroke-width="2" />
           Criar primeira conta
         </button>
       </template>
     </EmptyState>
 
     <div v-else class="surface-card overflow-hidden rounded-2xl">
-      <div class="overflow-x-auto">
+      <div class="divide-y divide-[#ECEDF1] md:hidden">
+        <article
+          v-for="tx in transactions"
+          :key="`mob-tx-${tx.id}`"
+          class="space-y-2 p-4"
+        >
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0 flex-1">
+              <p class="break-words text-sm font-semibold text-[#12151C]">{{ tx.description }}</p>
+              <p v-if="tx.notes" class="mt-0.5 break-words text-xs text-[#596070]">{{ tx.notes }}</p>
+            </div>
+            <p
+              class="font-mono-num shrink-0 text-sm font-bold"
+              :class="
+                tx.type === 'transfer'
+                  ? 'text-[#1C3294]'
+                  : tx.direction === 'in'
+                    ? 'text-[#157A4B]'
+                    : 'text-[#B93131]'
+              "
+            >
+              {{ tx.direction === 'in' ? '+' : '-' }} {{ formatCentsToBRL(tx.amount_cents) }}
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5 text-xs">
+            <span
+              v-if="tx.type === 'transfer'"
+              class="inline-flex items-center gap-1 rounded-md bg-[#1C3294]/10 px-2 py-0.5 font-medium text-[#1C3294]"
+            >
+              <ArrowLeftRight class="h-3 w-3" :stroke-width="1.8" />
+              {{
+                tx.direction === 'out'
+                  ? `Para ${tx.counterpart_account_name ?? 'outra conta'}`
+                  : `De ${tx.counterpart_account_name ?? 'outra conta'}`
+              }}
+            </span>
+            <span
+              v-else-if="tx.category_name"
+              class="inline-flex items-center gap-1 rounded-md bg-[#ECEDF1] px-2 py-0.5 font-medium text-[#12151C]"
+            >
+              <span
+                class="h-1.5 w-1.5 rounded-full"
+                :style="{ backgroundColor: tx.category_color ?? '#596070' }"
+              />
+              {{ tx.category_name }}
+            </span>
+
+            <span class="rounded bg-[#FAFBFD] px-2 py-0.5 text-[#596070]">
+              {{ tx.account_name }}
+            </span>
+            <span class="font-mono-num text-[#596070]">{{ formatDateBR(tx.occurred_on) }}</span>
+          </div>
+
+          <div class="flex items-center justify-between pt-1">
+            <button
+              type="button"
+              class="rounded-md px-2.5 py-1 text-xs font-semibold transition-colors"
+              :class="
+                tx.status === 'settled'
+                  ? 'bg-[#157A4B]/10 text-[#157A4B]'
+                  : 'bg-[#A16207]/10 text-[#A16207]'
+              "
+              @click="toggleStatus(tx)"
+            >
+              {{ tx.status === 'settled' ? 'Efetivado' : 'Pendente' }}
+            </button>
+
+            <div class="flex items-center gap-1">
+              <button
+                type="button"
+                class="rounded-lg p-1.5 text-[#596070] hover:bg-[#ECEDF1] hover:text-[#12151C]"
+                aria-label="Editar lançamento"
+                @click="openEdit(tx)"
+              >
+                <Pencil class="h-4 w-4" :stroke-width="1.8" />
+              </button>
+              <button
+                type="button"
+                class="rounded-lg p-1.5 text-[#596070] hover:bg-[#B93131]/10 hover:text-[#B93131]"
+                aria-label="Excluir lançamento"
+                @click="handleDelete(tx)"
+              >
+                <Trash2 class="h-4 w-4" :stroke-width="1.8" />
+              </button>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <div class="hidden overflow-x-auto md:block">
         <table class="min-w-full divide-y divide-[#DFE3EA] text-left text-sm">
           <thead class="bg-[#FAFBFD] text-[11px] font-semibold uppercase tracking-wider text-[#596070]">
             <tr>

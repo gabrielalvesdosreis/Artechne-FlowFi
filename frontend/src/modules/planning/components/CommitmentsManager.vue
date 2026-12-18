@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { Check, CreditCard, Pencil, Plus, Receipt, Trash2 } from '@lucide/vue'
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import BaseModal from '@/shared/components/BaseModal.vue'
+import CategorySelectField from '@/shared/components/CategorySelectField.vue'
 import ColorPalettePicker from '@/shared/components/ColorPalettePicker.vue'
 import EmptyState from '@/shared/components/EmptyState.vue'
 import { ApiError } from '@/shared/api/client'
+import { useToastStore } from '@/shared/stores/toastStore'
 import { centsToInputValue, formatCentsToBRL, parseBRLInputToCents } from '@/shared/utils/money'
 import { useCardsStore } from '@/modules/cards/cardsStore'
 import { useFinanceStore } from '@/modules/finance/stores/financeStore'
@@ -24,6 +26,7 @@ const emit = defineEmits<{
 
 const financeStore = useFinanceStore()
 const cardsStore = useCardsStore()
+const toastStore = useToastStore()
 
 const modalOpen = ref(false)
 const editing = ref<MonthlyCommitment | null>(null)
@@ -36,14 +39,12 @@ const amountInput = ref('0,00')
 const dueDay = ref(10)
 const paymentMethod = ref<CommitmentPaymentMethod>('boleto_debit')
 const expenseNature = ref<ExpenseNature>('fixed')
-const categoryId = ref<number | ''>('')
+const categoryId = ref<number | null>(null)
 const accountId = ref<number | ''>('')
 const creditCardId = ref<number | ''>('')
 const cardLabel = ref('')
 const color = ref('#0284C7')
 const isActive = ref(true)
-
-const expenseCategories = computed(() => financeStore.categoriesByKind('expense'))
 
 function openCreateModal() {
   editing.value = null
@@ -52,7 +53,7 @@ function openCreateModal() {
   dueDay.value = 10
   paymentMethod.value = 'boleto_debit'
   expenseNature.value = 'fixed'
-  categoryId.value = ''
+  categoryId.value = financeStore.categoriesByKind('expense')[0]?.id ?? null
   accountId.value = financeStore.activeAccounts[0]?.id ?? ''
   creditCardId.value = ''
   cardLabel.value = ''
@@ -69,7 +70,7 @@ function openEditModal(item: MonthlyCommitment) {
   dueDay.value = item.due_day
   paymentMethod.value = item.payment_method
   expenseNature.value = item.expense_nature
-  categoryId.value = item.category_id ?? ''
+  categoryId.value = item.category_id ?? financeStore.categoriesByKind('expense')[0]?.id ?? null
   accountId.value = item.account_id ?? ''
   creditCardId.value = item.credit_card_id ?? ''
   cardLabel.value = item.card_label ?? ''
@@ -100,6 +101,11 @@ function onCardSelectChange(selectedValue: string) {
 
 async function handleSave() {
   errorMsg.value = null
+  if (categoryId.value === null) {
+    errorMsg.value = 'Selecione ou crie uma categoria obrigatória.'
+    return
+  }
+
   const amountCents = parseBRLInputToCents(amountInput.value)
   if (amountCents === null || amountCents <= 0) {
     errorMsg.value = 'Informe um valor válido maior que zero.'
@@ -110,7 +116,7 @@ async function handleSave() {
   try {
     const payload = {
       description: description.value.trim(),
-      category_id: categoryId.value ? Number(categoryId.value) : null,
+      category_id: categoryId.value,
       amount_cents: amountCents,
       due_day: Number(dueDay.value),
       payment_method: paymentMethod.value,
@@ -126,8 +132,10 @@ async function handleSave() {
     }
     if (editing.value) {
       await planningApi.updateCommitment(editing.value.id, payload)
+      toastStore.success('Gasto mensal atualizado.')
     } else {
       await planningApi.createCommitment(payload)
+      toastStore.success('Gasto mensal criado.')
     }
     modalOpen.value = false
     emit('updated')
@@ -143,6 +151,7 @@ async function handleSettle(item: MonthlyCommitment) {
   try {
     await planningApi.settleCommitment(item.id, { billing_month: props.billingMonth })
     await financeStore.refreshAccounts(true)
+    toastStore.success(`Gasto "${item.description}" efetivado em ${props.billingMonth}.`)
     emit('updated')
   } catch (err) {
     actionError.value = err instanceof ApiError ? err.message : 'Não foi possível efetivar o gasto.'
@@ -154,6 +163,7 @@ async function handleDelete(item: MonthlyCommitment) {
   actionError.value = null
   try {
     await planningApi.deleteCommitment(item.id)
+    toastStore.success('Gasto mensal removido.')
     emit('updated')
   } catch (err) {
     actionError.value = err instanceof ApiError ? err.message : 'Erro ao excluir gasto.'
@@ -162,18 +172,19 @@ async function handleDelete(item: MonthlyCommitment) {
 </script>
 
 <template>
-  <section class="surface-card rounded-2xl p-5">
-    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#ECEDF1] pb-4">
-      <div>
-        <h2 class="text-base font-bold text-[#12151C]">Gastos mensais e contas recorrentes</h2>
+  <section class="surface-card rounded-2xl p-4 sm:p-5">
+    <div class="flex flex-col gap-3 border-b border-[#ECEDF1] pb-4 sm:flex-row sm:items-center sm:justify-between">
+      <div class="min-w-0">
+        <h2 class="break-words text-base font-bold text-[#12151C]">Gastos mensais e contas recorrentes</h2>
         <p class="mt-0.5 text-xs text-[#596070]">
           Aluguel, luz, água, alimentação e reservas de cartão com dia do desconto e cor própria
           nos gráficos.
         </p>
       </div>
       <button
+        v-if="commitments.length > 0"
         type="button"
-        class="inline-flex items-center gap-1.5 rounded-lg bg-[#1C3294] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#142573]"
+        class="inline-flex min-h-[38px] shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#1C3294] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#142573] sm:min-h-0"
         @click="openCreateModal"
       >
         <Plus class="h-4 w-4" :stroke-width="2" />
@@ -198,7 +209,7 @@ async function handleDelete(item: MonthlyCommitment) {
       <template #action>
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 rounded-lg bg-[#1C3294] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#142573]"
+          class="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#1C3294] px-4 py-2 text-xs font-semibold text-white hover:bg-[#142573]"
           @click="openCreateModal"
         >
           <Plus class="h-3.5 w-3.5" :stroke-width="2" />
@@ -207,120 +218,219 @@ async function handleDelete(item: MonthlyCommitment) {
       </template>
     </EmptyState>
 
-    <div v-else class="mt-4 overflow-x-auto">
-      <table class="min-w-full divide-y divide-[#ECEDF1] text-left text-sm">
-        <thead class="text-[11px] font-semibold uppercase tracking-wider text-[#596070]">
-          <tr>
-            <th class="py-2.5 pr-4">Gasto / Conta</th>
-            <th class="py-2.5 pr-4">Dia</th>
-            <th class="py-2.5 pr-4">Forma</th>
-            <th class="py-2.5 pr-4">Natureza</th>
-            <th class="py-2.5 pr-4 text-right">Valor</th>
-            <th class="py-2.5 pr-4">Mês atual</th>
-            <th class="py-2.5 text-right">Ações</th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-[#ECEDF1]">
-          <tr
-            v-for="item in commitments"
-            :key="item.id"
-            class="transition-colors hover:bg-[#FAFBFD]"
-            :class="{ 'opacity-55': !item.is_active }"
-          >
-            <td class="py-3 pr-4">
-              <div class="flex items-center gap-2.5">
-                <span
-                  class="h-3 w-3 shrink-0 rounded-sm border border-black/10"
-                  :style="{ backgroundColor: item.color }"
-                />
-                <div class="min-w-0">
-                  <p class="truncate font-semibold text-[#12151C]">{{ item.description }}</p>
-                  <p
-                    v-if="item.credit_card_name || item.card_label || item.category_name"
-                    class="text-[11px] text-[#596070]"
-                  >
-                    {{
-                      [item.credit_card_name ?? item.card_label, item.category_name]
-                        .filter(Boolean)
-                        .join(' · ')
-                    }}
-                  </p>
-                </div>
-              </div>
-            </td>
-
-            <td class="font-mono-num whitespace-nowrap py-3 pr-4 text-xs text-[#12151C]">
-              Dia {{ String(item.due_day).padStart(2, '0') }}
-            </td>
-
-            <td class="whitespace-nowrap py-3 pr-4">
+    <template v-else>
+      <div class="mt-4 divide-y divide-[#ECEDF1] md:hidden">
+        <article
+          v-for="item in commitments"
+          :key="`mob-comm-${item.id}`"
+          class="space-y-2 py-3 first:pt-1 last:pb-1"
+          :class="{ 'opacity-55': !item.is_active }"
+        >
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex min-w-0 items-start gap-2">
               <span
-                class="inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium"
-                :class="
-                  item.payment_method === 'credit_card'
-                    ? 'bg-[#820AD1]/10 text-[#6D28D9]'
-                    : 'bg-[#0284C7]/10 text-[#0369A1]'
-                "
-              >
-                <CreditCard
-                  v-if="item.payment_method === 'credit_card'"
-                  class="h-3 w-3"
-                  :stroke-width="1.8"
-                />
-                {{ item.payment_method === 'credit_card' ? 'Cartão de Crédito' : 'Boleto / Débito' }}
-              </span>
-            </td>
-
-            <td class="whitespace-nowrap py-3 pr-4 text-xs text-[#596070]">
-              {{ item.expense_nature === 'fixed' ? 'Fixo' : 'Variável' }}
-            </td>
-
-            <td class="font-mono-num whitespace-nowrap py-3 pr-4 text-right font-semibold text-[#12151C]">
+                class="mt-1 h-3 w-3 shrink-0 rounded-sm border border-black/10"
+                :style="{ backgroundColor: item.color }"
+              />
+              <div class="min-w-0">
+                <p class="break-words text-sm font-semibold text-[#12151C]">{{ item.description }}</p>
+                <p
+                  v-if="item.credit_card_name || item.card_label || item.category_name"
+                  class="text-[11px] text-[#596070]"
+                >
+                  {{
+                    [item.credit_card_name ?? item.card_label, item.category_name]
+                      .filter(Boolean)
+                      .join(' · ')
+                  }}
+                </p>
+              </div>
+            </div>
+            <p class="font-mono-num shrink-0 text-sm font-bold text-[#12151C]">
               {{ formatCentsToBRL(item.amount_cents) }}
-            </td>
+            </p>
+          </div>
 
-            <td class="whitespace-nowrap py-3 pr-4">
-              <span
-                v-if="item.settled_current_month"
-                class="inline-flex items-center gap-1 rounded-md bg-[#157A4B]/10 px-2 py-0.5 text-xs font-semibold text-[#157A4B]"
-              >
-                <Check class="h-3 w-3" :stroke-width="2" />
-                Efetivado
-              </span>
+          <div class="flex flex-wrap items-center gap-1.5 text-xs">
+            <span class="font-mono-num rounded bg-[#ECEDF1] px-2 py-0.5 font-medium text-[#12151C]">
+              Dia {{ String(item.due_day).padStart(2, '0') }}
+            </span>
+            <span
+              class="inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-medium"
+              :class="
+                item.payment_method === 'credit_card'
+                  ? 'bg-[#820AD1]/10 text-[#6D28D9]'
+                  : 'bg-[#0284C7]/10 text-[#0369A1]'
+              "
+            >
+              <CreditCard
+                v-if="item.payment_method === 'credit_card'"
+                class="h-3 w-3"
+                :stroke-width="1.8"
+              />
+              {{ item.payment_method === 'credit_card' ? 'Cartão' : 'Boleto / Débito' }}
+            </span>
+            <span class="text-[#596070]">
+              {{ item.expense_nature === 'fixed' ? 'Fixo' : 'Variável' }}
+            </span>
+          </div>
+
+          <div class="flex items-center justify-between pt-1">
+            <span
+              v-if="item.settled_current_month"
+              class="inline-flex items-center gap-1 rounded-md bg-[#157A4B]/10 px-2 py-0.5 text-xs font-semibold text-[#157A4B]"
+            >
+              <Check class="h-3 w-3" :stroke-width="2" />
+              Efetivado no mês
+            </span>
+            <button
+              v-else
+              type="button"
+              class="rounded-md border border-[#DFE3EA] bg-white px-2.5 py-1 text-xs font-semibold text-[#1C3294] transition-colors hover:bg-[#ECEDF1]"
+              @click="handleSettle(item)"
+            >
+              Efetivar no mês
+            </button>
+
+            <div class="flex items-center gap-1">
               <button
-                v-else
                 type="button"
-                class="rounded-md border border-[#DFE3EA] bg-white px-2.5 py-1 text-xs font-semibold text-[#1C3294] transition-colors hover:bg-[#ECEDF1]"
-                @click="handleSettle(item)"
+                class="rounded-lg p-1.5 text-[#596070] hover:bg-[#ECEDF1] hover:text-[#12151C]"
+                title="Editar"
+                aria-label="Editar gasto"
+                @click="openEditModal(item)"
               >
-                Efetivar no mês
+                <Pencil class="h-4 w-4" :stroke-width="1.8" />
               </button>
-            </td>
+              <button
+                type="button"
+                class="rounded-lg p-1.5 text-[#596070] hover:bg-[#B93131]/10 hover:text-[#B93131]"
+                title="Excluir"
+                aria-label="Excluir gasto"
+                @click="handleDelete(item)"
+              >
+                <Trash2 class="h-4 w-4" :stroke-width="1.8" />
+              </button>
+            </div>
+          </div>
+        </article>
+      </div>
 
-            <td class="whitespace-nowrap py-3 text-right">
-              <div class="inline-flex items-center gap-1">
-                <button
-                  type="button"
-                  class="rounded-lg p-1.5 text-[#596070] hover:bg-[#ECEDF1] hover:text-[#12151C]"
-                  title="Editar"
-                  @click="openEditModal(item)"
+      <div class="mt-4 hidden overflow-x-auto md:block">
+        <table class="min-w-full divide-y divide-[#ECEDF1] text-left text-sm">
+          <thead class="text-[11px] font-semibold uppercase tracking-wider text-[#596070]">
+            <tr>
+              <th class="py-2.5 pr-4">Gasto / Conta</th>
+              <th class="py-2.5 pr-4">Dia</th>
+              <th class="py-2.5 pr-4">Forma</th>
+              <th class="py-2.5 pr-4">Natureza</th>
+              <th class="py-2.5 pr-4 text-right">Valor</th>
+              <th class="py-2.5 pr-4">Mês atual</th>
+              <th class="py-2.5 text-right">Ações</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[#ECEDF1]">
+            <tr
+              v-for="item in commitments"
+              :key="item.id"
+              class="transition-colors hover:bg-[#FAFBFD]"
+              :class="{ 'opacity-55': !item.is_active }"
+            >
+              <td class="py-3 pr-4">
+                <div class="flex items-center gap-2.5">
+                  <span
+                    class="h-3 w-3 shrink-0 rounded-sm border border-black/10"
+                    :style="{ backgroundColor: item.color }"
+                  />
+                  <div class="min-w-0">
+                    <p class="truncate font-semibold text-[#12151C]">{{ item.description }}</p>
+                    <p
+                      v-if="item.credit_card_name || item.card_label || item.category_name"
+                      class="text-[11px] text-[#596070]"
+                    >
+                      {{
+                        [item.credit_card_name ?? item.card_label, item.category_name]
+                          .filter(Boolean)
+                          .join(' · ')
+                      }}
+                    </p>
+                  </div>
+                </div>
+              </td>
+
+              <td class="font-mono-num whitespace-nowrap py-3 pr-4 text-xs text-[#12151C]">
+                Dia {{ String(item.due_day).padStart(2, '0') }}
+              </td>
+
+              <td class="whitespace-nowrap py-3 pr-4">
+                <span
+                  class="inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium"
+                  :class="
+                    item.payment_method === 'credit_card'
+                      ? 'bg-[#820AD1]/10 text-[#6D28D9]'
+                      : 'bg-[#0284C7]/10 text-[#0369A1]'
+                  "
                 >
-                  <Pencil class="h-3.5 w-3.5" :stroke-width="1.8" />
-                </button>
-                <button
-                  type="button"
-                  class="rounded-lg p-1.5 text-[#596070] hover:bg-[#B93131]/10 hover:text-[#B93131]"
-                  title="Excluir"
-                  @click="handleDelete(item)"
+                  <CreditCard
+                    v-if="item.payment_method === 'credit_card'"
+                    class="h-3 w-3"
+                    :stroke-width="1.8"
+                  />
+                  {{ item.payment_method === 'credit_card' ? 'Cartão de Crédito' : 'Boleto / Débito' }}
+                </span>
+              </td>
+
+              <td class="whitespace-nowrap py-3 pr-4 text-xs text-[#596070]">
+                {{ item.expense_nature === 'fixed' ? 'Fixo' : 'Variável' }}
+              </td>
+
+              <td class="font-mono-num whitespace-nowrap py-3 pr-4 text-right font-semibold text-[#12151C]">
+                {{ formatCentsToBRL(item.amount_cents) }}
+              </td>
+
+              <td class="whitespace-nowrap py-3 pr-4">
+                <span
+                  v-if="item.settled_current_month"
+                  class="inline-flex items-center gap-1 rounded-md bg-[#157A4B]/10 px-2 py-0.5 text-xs font-semibold text-[#157A4B]"
                 >
-                  <Trash2 class="h-3.5 w-3.5" :stroke-width="1.8" />
+                  <Check class="h-3 w-3" :stroke-width="2" />
+                  Efetivado
+                </span>
+                <button
+                  v-else
+                  type="button"
+                  class="rounded-md border border-[#DFE3EA] bg-white px-2.5 py-1 text-xs font-semibold text-[#1C3294] transition-colors hover:bg-[#ECEDF1]"
+                  @click="handleSettle(item)"
+                >
+                  Efetivar no mês
                 </button>
-              </div>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+              </td>
+
+              <td class="whitespace-nowrap py-3 text-right">
+                <div class="inline-flex items-center gap-1">
+                  <button
+                    type="button"
+                    class="rounded-lg p-1.5 text-[#596070] hover:bg-[#ECEDF1] hover:text-[#12151C]"
+                    title="Editar"
+                    @click="openEditModal(item)"
+                  >
+                    <Pencil class="h-3.5 w-3.5" :stroke-width="1.8" />
+                  </button>
+                  <button
+                    type="button"
+                    class="rounded-lg p-1.5 text-[#596070] hover:bg-[#B93131]/10 hover:text-[#B93131]"
+                    title="Excluir"
+                    @click="handleDelete(item)"
+                  >
+                    <Trash2 class="h-3.5 w-3.5" :stroke-width="1.8" />
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </template>
 
     <BaseModal
       :open="modalOpen"
@@ -337,7 +447,7 @@ async function handleDelete(item: MonthlyCommitment) {
               type="text"
               required
               placeholder="Ex.: Aluguel, Luz, Água, Cartão Nubank"
-              class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C] focus:border-[#1C3294] focus:bg-white focus:outline-none"
+              class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-base text-[#12151C] focus:border-[#1C3294] focus:bg-white focus:outline-none sm:text-sm"
             />
           </div>
           <div>
@@ -347,7 +457,7 @@ async function handleDelete(item: MonthlyCommitment) {
               type="text"
               inputmode="decimal"
               required
-              class="font-mono-num w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C]"
+              class="font-mono-num w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-base text-[#12151C] sm:text-sm"
             />
           </div>
         </div>
@@ -361,14 +471,14 @@ async function handleDelete(item: MonthlyCommitment) {
               min="1"
               max="31"
               required
-              class="font-mono-num w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C]"
+              class="font-mono-num w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-base text-[#12151C] sm:text-sm"
             />
           </div>
           <div>
             <label class="mb-1 block text-xs font-semibold text-[#596070]">Forma de pagamento</label>
             <select
               :value="paymentMethod"
-              class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C]"
+              class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-base text-[#12151C] sm:text-sm"
               @change="onPaymentMethodChange(($event.target as HTMLSelectElement).value as CommitmentPaymentMethod)"
             >
               <option value="boleto_debit">Boleto / Débito em conta</option>
@@ -379,7 +489,7 @@ async function handleDelete(item: MonthlyCommitment) {
             <label class="mb-1 block text-xs font-semibold text-[#596070]">Natureza</label>
             <select
               v-model="expenseNature"
-              class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C]"
+              class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-base text-[#12151C] sm:text-sm"
             >
               <option value="fixed">Gasto Fixo</option>
               <option value="variable">Gasto Variável</option>
@@ -394,7 +504,7 @@ async function handleDelete(item: MonthlyCommitment) {
             </label>
             <select
               :value="creditCardId"
-              class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C]"
+              class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-base text-[#12151C] sm:text-sm"
               @change="onCardSelectChange(($event.target as HTMLSelectElement).value)"
             >
               <option value="">Somente previsão sem cartão vinculado</option>
@@ -411,14 +521,14 @@ async function handleDelete(item: MonthlyCommitment) {
               v-model="cardLabel"
               type="text"
               placeholder="Ex.: Nubank, Caixa, Inter"
-              class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C]"
+              class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-base text-[#12151C] sm:text-sm"
             />
           </div>
-          <div>
+          <div class="sm:col-span-2">
             <label class="mb-1 block text-xs font-semibold text-[#596070]">Conta de pagamento</label>
             <select
               v-model="accountId"
-              class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C]"
+              class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-base text-[#12151C] sm:text-sm"
             >
               <option value="">Usar conta do salário</option>
               <option v-for="acc in financeStore.activeAccounts" :key="acc.id" :value="acc.id">
@@ -426,19 +536,9 @@ async function handleDelete(item: MonthlyCommitment) {
               </option>
             </select>
           </div>
-          <div>
-            <label class="mb-1 block text-xs font-semibold text-[#596070]">Categoria (opcional)</label>
-            <select
-              v-model="categoryId"
-              class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C]"
-            >
-              <option value="">Sem categoria</option>
-              <option v-for="cat in expenseCategories" :key="cat.id" :value="cat.id">
-                {{ cat.parent_name ? `${cat.parent_name}: ${cat.name}` : cat.name }}
-              </option>
-            </select>
-          </div>
         </div>
+
+        <CategorySelectField v-model="categoryId" kind="expense" label="Categoria" required />
 
         <ColorPalettePicker v-model="color" label="Cor deste gasto nos gráficos" />
 

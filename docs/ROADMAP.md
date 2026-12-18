@@ -77,6 +77,13 @@ Este documento mantém o histórico vivo do que já foi construído e da lista c
 - [x] Lançamentos no cartão à vista e **parcelados em Nx** (por valor total ou valor da parcela) com geração automática nos ciclos futuros e quitação de fatura sem duplicar despesa
 - [x] Aba `Cartões & Faturas` com **gráfico de faturas por ciclo mensal estilo Nubank** (pagas, aberta atual, fechadas e futuras de parcelamentos + barra de limite) e integração no `MetricRegistry` e na reserva do salário
 
+### Fase 8 — Identidade Visual Oficial, Responsividade Completa, PF/PJ e Otimizações (`v0.5.0`) *(Concluída)*
+- [x] Marca oficial `Artechne` em recorte PNG transparente (cabeçalho, login, favicons e Open Graph)
+- [x] Responsividade completa para desktop amplo (`1840px`), tablet (6 colunas no GridStack) e mobile (`360px` a `767px`) sem tabelas comprimidas ou cortes
+- [x] Classificação `PF / PJ` em Contas e Cartões de Crédito (migração `0005`, badges, filtros e toggle)
+- [x] Categoria obrigatória em todos os lançamentos e compromissos, criação instantânea `+ Nova categoria` dentro dos modais e seletores editoriais de data/mês em português
+- [x] Otimizações de desempenho (`GZipMiddleware`, cache de assets, remoção de N+1 no módulo de cartões, prefetch de abas e invalidação granular) e guia integrado de backups
+
 ### Módulos Opcionais Futuros (Sob Demanda)
 - [ ] **Importação Manual de Arquivos:** importador CSV / OFX e migração de planilhas/exports
 - [ ] **Metas Financeiras e Patrimônio:** objetivos com valor-alvo, prazo e evolução líquida consolidada

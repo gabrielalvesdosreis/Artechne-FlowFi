@@ -7,6 +7,7 @@ import type {
   CategoryCreatePayload,
   CategoryKind,
   CategoryUpdatePayload,
+  OwnershipType,
   PaginatedResponse,
   Transaction,
   TransactionCreatePayload,
@@ -29,8 +30,10 @@ function buildQuery(params: Record<string, string | number | boolean | null | un
 }
 
 export const accountsApi = {
-  list(includeArchived = false): Promise<Account[]> {
-    return request<Account[]>(`/accounts${buildQuery({ include_archived: includeArchived })}`)
+  list(includeArchived = false, ownershipType?: OwnershipType): Promise<Account[]> {
+    return request<Account[]>(
+      `/accounts${buildQuery({ include_archived: includeArchived, ownership_type: ownershipType })}`,
+    )
   },
   create(payload: AccountCreatePayload): Promise<Account> {
     return request<Account>('/accounts', {

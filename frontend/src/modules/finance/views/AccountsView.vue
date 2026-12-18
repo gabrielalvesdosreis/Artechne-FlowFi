@@ -1,25 +1,33 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { Archive, ArchiveRestore, Pencil, Plus, Trash2, Wallet } from '@lucide/vue'
 import BaseModal from '@/shared/components/BaseModal.vue'
 import ColorPalettePicker from '@/shared/components/ColorPalettePicker.vue'
 import EmptyState from '@/shared/components/EmptyState.vue'
 import { ApiError } from '@/shared/api/client'
+import { useToastStore } from '@/shared/stores/toastStore'
+import { useWorkspaceStore } from '@/app/stores/workspaceStore'
+import { usePlanningStore } from '@/modules/planning/planningStore'
 import { centsToInputValue, formatCentsToBRL, parseBRLInputToCents } from '@/shared/utils/money'
 import { accountsApi } from '../api'
 import { useFinanceStore } from '../stores/financeStore'
-import type { Account, AccountType } from '../types'
+import type { Account, AccountType, OwnershipType } from '../types'
 
 const props = withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
 const financeStore = useFinanceStore()
+const workspaceStore = useWorkspaceStore()
+const planningStore = usePlanningStore()
+const toastStore = useToastStore()
 
 const showArchived = ref(false)
+const ownershipFilter = ref<'all' | OwnershipType>('all')
 const modalOpen = ref(false)
 const editing = ref<Account | null>(null)
 const actionError = ref<string | null>(null)
 
 const name = ref('')
 const type = ref<AccountType>('checking')
+const ownershipType = ref<OwnershipType>('pf')
 const initialBalanceInput = ref('0,00')
 const color = ref('#1C3294')
 const saving = ref(false)
@@ -32,20 +40,17 @@ const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
   investment: 'Investimentos',
 }
 
-const visibleAccounts = computed(() =>
-  showArchived.value ? financeStore.accounts : financeStore.activeAccounts,
-)
-
-onMounted(() => {
-  if (!financeStore.accounts.length) {
-    void financeStore.loadMetadata()
-  }
+const visibleAccounts = computed(() => {
+  const base = showArchived.value ? financeStore.accounts : financeStore.activeAccounts
+  if (ownershipFilter.value === 'all') return base
+  return base.filter((acc) => acc.ownership_type === ownershipFilter.value)
 })
 
 function openCreateModal() {
   editing.value = null
   name.value = ''
   type.value = 'checking'
+  ownershipType.value = ownershipFilter.value === 'pj' ? 'pj' : 'pf'
   initialBalanceInput.value = '0,00'
   color.value = '#1C3294'
   formError.value = null
@@ -56,10 +61,33 @@ function openEditModal(account: Account) {
   editing.value = account
   name.value = account.name
   type.value = account.type
+  ownershipType.value = account.ownership_type
   initialBalanceInput.value = centsToInputValue(account.initial_balance_cents)
   color.value = account.color
   formError.value = null
   modalOpen.value = true
+}
+
+let lastHandledTrigger = 0
+watch(
+  () => workspaceStore.accountCreateTrigger,
+  (trigger) => {
+    if (trigger > lastHandledTrigger) {
+      lastHandledTrigger = trigger
+      openCreateModal()
+    }
+  },
+  { immediate: true },
+)
+
+onMounted(() => {
+  void financeStore.ensureMetadataLoaded()
+})
+
+async function syncAfterAccountMutation(message: string) {
+  await Promise.all([financeStore.refreshAccounts(true), planningStore.refreshAll()])
+  workspaceStore.markDirty(['overview', 'planning', 'cards', 'transactions'])
+  toastStore.success(message)
 }
 
 async function handleSave() {
@@ -80,19 +108,23 @@ async function handleSave() {
       await accountsApi.update(editing.value.id, {
         name: name.value.trim(),
         type: type.value,
+        ownership_type: ownershipType.value,
         initial_balance_cents: initialCents,
         color: color.value,
       })
+      modalOpen.value = false
+      await syncAfterAccountMutation('Conta atualizada com sucesso.')
     } else {
       await accountsApi.create({
         name: name.value.trim(),
         type: type.value,
+        ownership_type: ownershipType.value,
         initial_balance_cents: initialCents,
         color: color.value,
       })
+      modalOpen.value = false
+      await syncAfterAccountMutation('Conta criada com sucesso.')
     }
-    await financeStore.refreshAccounts(true)
-    modalOpen.value = false
   } catch (err) {
     formError.value = err instanceof ApiError ? err.message : 'Falha ao salvar conta.'
   } finally {
@@ -104,7 +136,9 @@ async function toggleArchive(account: Account) {
   actionError.value = null
   try {
     await accountsApi.update(account.id, { is_archived: !account.is_archived })
-    await financeStore.refreshAccounts(true)
+    await syncAfterAccountMutation(
+      account.is_archived ? 'Conta reativada.' : 'Conta arquivada.',
+    )
   } catch (err) {
     actionError.value = err instanceof ApiError ? err.message : 'Erro ao atualizar conta.'
   }
@@ -115,7 +149,7 @@ async function handleDelete(account: Account) {
   if (!window.confirm(`Excluir a conta "${account.name}"?`)) return
   try {
     await accountsApi.remove(account.id)
-    await financeStore.refreshAccounts(true)
+    await syncAfterAccountMutation('Conta excluída.')
   } catch (err) {
     actionError.value = err instanceof ApiError ? err.message : 'Erro ao excluir conta.'
   }
@@ -123,19 +157,43 @@ async function handleDelete(account: Account) {
 </script>
 
 <template>
-  <div class="space-y-6">
+  <div class="space-y-5 sm:space-y-6">
     <div
-      class="flex flex-wrap items-end gap-4"
-      :class="props.embedded ? 'justify-end' : 'justify-between border-b border-[#DFE3EA] pb-4'"
+      class="flex flex-wrap items-center gap-3"
+      :class="props.embedded ? 'justify-between' : 'justify-between border-b border-[#DFE3EA] pb-4'"
     >
-      <div v-if="!props.embedded">
-        <h1 class="text-2xl font-bold tracking-tight text-[#12151C]">Contas</h1>
+      <div v-if="!props.embedded" class="min-w-0">
+        <h1 class="break-words text-xl font-bold tracking-tight text-[#12151C] sm:text-2xl">
+          Contas
+        </h1>
         <p class="mt-1 text-sm text-[#596070]">
           Saldos reais e projetados calculados a partir dos lançamentos efetivados e pendentes.
         </p>
       </div>
-      <div class="flex items-center gap-4">
-        <label class="flex cursor-pointer items-center gap-2 text-sm text-[#596070]">
+
+      <div class="flex flex-wrap items-center gap-2 rounded-xl bg-[#ECEDF1] p-1 text-xs font-semibold">
+        <button
+          v-for="opt in [
+            { id: 'all' as const, label: 'Todas' },
+            { id: 'pf' as const, label: 'PF' },
+            { id: 'pj' as const, label: 'PJ' },
+          ]"
+          :key="opt.id"
+          type="button"
+          class="rounded-lg px-2.5 py-1 transition-colors"
+          :class="
+            ownershipFilter === opt.id
+              ? 'bg-white text-[#1C3294] shadow-xs'
+              : 'text-[#596070] hover:text-[#12151C]'
+          "
+          @click="ownershipFilter = opt.id"
+        >
+          {{ opt.label }}
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-3 sm:gap-4">
+        <label class="flex cursor-pointer items-center gap-2 text-xs text-[#596070] sm:text-sm">
           <input
             v-model="showArchived"
             type="checkbox"
@@ -144,8 +202,9 @@ async function handleDelete(account: Account) {
           Mostrar arquivadas
         </label>
         <button
+          v-if="visibleAccounts.length > 0"
           type="button"
-          class="inline-flex items-center gap-2 rounded-lg bg-[#1C3294] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#142573]"
+          class="inline-flex min-h-[38px] items-center gap-2 rounded-lg bg-[#1C3294] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#142573] sm:text-sm"
           @click="openCreateModal"
         >
           <Plus class="h-4 w-4" :stroke-width="2" />
@@ -157,12 +216,12 @@ async function handleDelete(account: Account) {
     <div
       class="grid grid-cols-1 divide-y divide-[#DFE3EA] border-y border-[#DFE3EA] bg-white/60 sm:grid-cols-4 sm:divide-x sm:divide-y-0"
     >
-      <div class="px-5 py-4 sm:col-span-2">
+      <div class="px-4 py-3.5 sm:col-span-2 sm:px-5 sm:py-4">
         <p class="text-xs font-semibold uppercase tracking-wider text-[#596070]">
           Saldo atual consolidado
         </p>
         <p
-          class="font-mono-num mt-1.5 text-2xl font-bold"
+          class="font-mono-num mt-1 text-xl font-bold sm:mt-1.5 sm:text-2xl"
           :class="
             financeStore.totalCurrentBalanceCents >= 0 ? 'text-[#12151C]' : 'text-[#B93131]'
           "
@@ -170,17 +229,17 @@ async function handleDelete(account: Account) {
           {{ formatCentsToBRL(financeStore.totalCurrentBalanceCents) }}
         </p>
       </div>
-      <div class="px-5 py-4">
+      <div class="px-4 py-3.5 sm:px-5 sm:py-4">
         <p class="text-xs font-semibold uppercase tracking-wider text-[#596070]">
           Saldo projetado
         </p>
-        <p class="font-mono-num mt-1.5 text-xl font-bold text-[#12151C]">
+        <p class="font-mono-num mt-1 text-lg font-bold text-[#12151C] sm:mt-1.5 sm:text-xl">
           {{ formatCentsToBRL(financeStore.totalProjectedBalanceCents) }}
         </p>
       </div>
-      <div class="px-5 py-4">
+      <div class="px-4 py-3.5 sm:px-5 sm:py-4">
         <p class="text-xs font-semibold uppercase tracking-wider text-[#596070]">Contas ativas</p>
-        <p class="font-mono-num mt-1.5 text-xl font-bold text-[#12151C]">
+        <p class="font-mono-num mt-1 text-lg font-bold text-[#12151C] sm:mt-1.5 sm:text-xl">
           {{ financeStore.activeAccounts.length }}
         </p>
       </div>
@@ -196,39 +255,51 @@ async function handleDelete(account: Account) {
     <EmptyState
       v-if="visibleAccounts.length === 0"
       :icon="Wallet"
-      title="Nenhuma conta cadastrada"
-      description="Crie sua primeira conta bancária ou carteira para iniciar o controle financeiro."
+      :title="ownershipFilter === 'all' ? 'Nenhuma conta cadastrada' : `Nenhuma conta ${ownershipFilter.toUpperCase()} encontrada`"
+      description="Crie sua conta bancária ou carteira (PF ou PJ) para controlar saldos, cartões e previsão mensal."
     >
       <template #action>
         <button
           type="button"
-          class="inline-flex items-center gap-2 rounded-lg bg-[#1C3294] px-4 py-2 text-sm font-semibold text-white hover:bg-[#142573]"
+          class="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-[#1C3294] px-4 py-2 text-sm font-semibold text-white hover:bg-[#142573]"
           @click="openCreateModal"
         >
           <Plus class="h-4 w-4" :stroke-width="2" />
-          Criar primeira conta
+          {{ financeStore.accounts.length === 0 ? 'Criar primeira conta' : 'Nova conta' }}
         </button>
       </template>
     </EmptyState>
 
-    <div v-else class="grid gap-4 md:grid-cols-2">
+    <div v-else class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
       <article
         v-for="account in visibleAccounts"
         :key="account.id"
-        class="surface-card flex flex-col justify-between rounded-2xl p-5 transition-colors"
+        class="surface-card flex flex-col justify-between rounded-2xl p-4 transition-colors sm:p-5"
         :class="{ 'opacity-60': account.is_archived }"
       >
-        <div class="flex items-start justify-between gap-3">
-          <div class="flex items-start gap-3">
+        <div class="flex items-start justify-between gap-2">
+          <div class="flex min-w-0 items-start gap-2.5 sm:gap-3">
             <span
               class="mt-1.5 h-3 w-3 shrink-0 rounded-full"
               :style="{ backgroundColor: account.color }"
             />
-            <div>
-              <span class="text-xs font-medium text-[#596070]">
-                {{ ACCOUNT_TYPE_LABELS[account.type] }}
-              </span>
-              <h2 class="mt-0.5 flex items-center gap-2 text-base font-bold text-[#12151C]">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-xs font-medium text-[#596070]">
+                  {{ ACCOUNT_TYPE_LABELS[account.type] }}
+                </span>
+                <span
+                  class="rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider"
+                  :class="
+                    account.ownership_type === 'pj'
+                      ? 'bg-[#1C3294]/10 text-[#1C3294]'
+                      : 'bg-[#ECEDF1] text-[#596070]'
+                  "
+                >
+                  {{ account.ownership_type.toUpperCase() }}
+                </span>
+              </div>
+              <h2 class="mt-0.5 flex flex-wrap items-center gap-2 break-words text-base font-bold text-[#12151C]">
                 {{ account.name }}
                 <span
                   v-if="account.is_archived"
@@ -240,7 +311,7 @@ async function handleDelete(account: Account) {
             </div>
           </div>
 
-          <div class="flex items-center gap-1">
+          <div class="flex shrink-0 items-center gap-1">
             <button
               type="button"
               class="rounded-lg p-1.5 text-[#596070] hover:bg-[#ECEDF1] hover:text-[#12151C]"
@@ -272,7 +343,7 @@ async function handleDelete(account: Account) {
           </div>
         </div>
 
-        <div class="mt-5 flex items-baseline justify-between border-t border-[#ECEDF1] pt-3.5">
+        <div class="mt-4 flex flex-wrap items-baseline justify-between gap-2 border-t border-[#ECEDF1] pt-3.5 sm:mt-5">
           <div>
             <p class="text-[11px] font-medium uppercase tracking-wider text-[#596070]">
               Saldo atual
@@ -285,7 +356,7 @@ async function handleDelete(account: Account) {
             </p>
           </div>
 
-          <div class="text-right text-xs text-[#596070]">
+          <div class="text-left text-xs text-[#596070] sm:text-right">
             <p class="font-mono-num">
               Inicial: {{ formatCentsToBRL(account.initial_balance_cents) }}
             </p>
@@ -306,6 +377,33 @@ async function handleDelete(account: Account) {
       @close="modalOpen = false"
     >
       <form class="space-y-4" @submit.prevent="handleSave">
+        <div class="grid grid-cols-2 gap-1 rounded-xl bg-[#ECEDF1] p-1">
+          <button
+            type="button"
+            class="rounded-lg py-2 text-xs font-semibold transition-colors sm:text-sm"
+            :class="
+              ownershipType === 'pf'
+                ? 'bg-white text-[#12151C] shadow-xs'
+                : 'text-[#596070] hover:text-[#12151C]'
+            "
+            @click="ownershipType = 'pf'"
+          >
+            Pessoa Física (PF)
+          </button>
+          <button
+            type="button"
+            class="rounded-lg py-2 text-xs font-semibold transition-colors sm:text-sm"
+            :class="
+              ownershipType === 'pj'
+                ? 'bg-white text-[#1C3294] shadow-xs'
+                : 'text-[#596070] hover:text-[#12151C]'
+            "
+            @click="ownershipType = 'pj'"
+          >
+            Pessoa Jurídica (PJ)
+          </button>
+        </div>
+
         <div>
           <label class="mb-1.5 block text-xs font-semibold text-[#596070]">Nome da conta</label>
           <input
@@ -313,17 +411,17 @@ async function handleDelete(account: Account) {
             type="text"
             maxlength="120"
             required
-            placeholder="Ex.: Conta Corrente, Carteira, Reserva"
-            class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3.5 py-2 text-sm text-[#12151C] focus:border-[#1C3294] focus:bg-white focus:outline-none"
+            placeholder="Ex.: Conta Corrente, Artechne PJ, Reserva"
+            class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3.5 py-2 text-base text-[#12151C] focus:border-[#1C3294] focus:bg-white focus:outline-none sm:text-sm"
           />
         </div>
 
-        <div class="grid grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label class="mb-1.5 block text-xs font-semibold text-[#596070]">Tipo</label>
             <select
               v-model="type"
-              class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C] focus:border-[#1C3294] focus:bg-white focus:outline-none"
+              class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-base text-[#12151C] focus:border-[#1C3294] focus:bg-white focus:outline-none sm:text-sm"
             >
               <option value="checking">Conta Corrente</option>
               <option value="cash">Carteira e Dinheiro</option>
@@ -340,7 +438,7 @@ async function handleDelete(account: Account) {
               type="text"
               inputmode="decimal"
               required
-              class="font-mono-num w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3.5 py-2 text-sm text-[#12151C] focus:border-[#1C3294] focus:bg-white focus:outline-none"
+              class="font-mono-num w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3.5 py-2 text-base text-[#12151C] focus:border-[#1C3294] focus:bg-white focus:outline-none sm:text-sm"
             />
           </div>
         </div>

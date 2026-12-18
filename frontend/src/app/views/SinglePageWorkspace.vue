@@ -1,43 +1,36 @@
 <script setup lang="ts">
 import { ArrowRight } from '@lucide/vue'
-import { computed, defineAsyncComponent, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { formatCentsToBRL } from '@/shared/utils/money'
 import BaseDrawer from '@/shared/components/BaseDrawer.vue'
 import DashboardsView from '@/modules/dashboards/views/DashboardsView.vue'
 import { usePlanningStore } from '@/modules/planning/planningStore'
 import { useCardsStore } from '@/modules/cards/cardsStore'
-import { useFinanceStore } from '@/modules/finance/stores/financeStore'
 import {
   useWorkspaceStore,
   type WorkspaceDrawer,
   type WorkspaceSection,
 } from '../stores/workspaceStore'
 
-const PlanningWorkspaceView = defineAsyncComponent(
-  () => import('@/modules/planning/views/PlanningWorkspaceView.vue'),
-)
-const CardsWorkspaceView = defineAsyncComponent(
-  () => import('@/modules/cards/views/CardsWorkspaceView.vue'),
-)
-const TransactionsView = defineAsyncComponent(
-  () => import('@/modules/finance/views/TransactionsView.vue'),
-)
-const AccountsView = defineAsyncComponent(
-  () => import('@/modules/finance/views/AccountsView.vue'),
-)
-const CategoriesView = defineAsyncComponent(
-  () => import('@/modules/finance/views/CategoriesView.vue'),
-)
-const BackupsView = defineAsyncComponent(
-  () => import('@/modules/backups/views/BackupsView.vue'),
-)
+const loadPlanningView = () => import('@/modules/planning/views/PlanningWorkspaceView.vue')
+const loadCardsView = () => import('@/modules/cards/views/CardsWorkspaceView.vue')
+const loadTransactionsView = () => import('@/modules/finance/views/TransactionsView.vue')
+const loadAccountsView = () => import('@/modules/finance/views/AccountsView.vue')
+const loadCategoriesView = () => import('@/modules/finance/views/CategoriesView.vue')
+const loadBackupsView = () => import('@/modules/backups/views/BackupsView.vue')
+
+const PlanningWorkspaceView = defineAsyncComponent(loadPlanningView)
+const CardsWorkspaceView = defineAsyncComponent(loadCardsView)
+const TransactionsView = defineAsyncComponent(loadTransactionsView)
+const AccountsView = defineAsyncComponent(loadAccountsView)
+const CategoriesView = defineAsyncComponent(loadCategoriesView)
+const BackupsView = defineAsyncComponent(loadBackupsView)
 
 const route = useRoute()
 const workspaceStore = useWorkspaceStore()
 const planningStore = usePlanningStore()
 const cardsStore = useCardsStore()
-const financeStore = useFinanceStore()
 
 watch(
   () => route.meta,
@@ -63,20 +56,30 @@ const totalOpenCardsCents = computed(() =>
   cardsStore.activeCards.reduce((acc, card) => acc + card.current_statement_cents, 0),
 )
 
-async function handleDrawerClose() {
-  workspaceStore.closeDrawer()
-  await Promise.all([financeStore.loadMetadata(), planningStore.refreshAll(), cardsStore.loadCards(false)])
-  workspaceStore.notifyDataChanged()
-}
+onMounted(() => {
+  const prefetchChunks = () => {
+    void loadPlanningView()
+    void loadCardsView()
+    void loadTransactionsView()
+    void loadAccountsView()
+    void loadCategoriesView()
+    void loadBackupsView()
+  }
+  if (typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(prefetchChunks, { timeout: 1500 })
+  } else {
+    globalThis.setTimeout(prefetchChunks, 600)
+  }
+})
 </script>
 
 <template>
-  <div class="space-y-5">
+  <div class="space-y-4 sm:space-y-5">
     <section
       v-if="workspaceStore.activeSection === 'overview' && planningStore.overview"
-      class="surface-card flex flex-wrap items-center justify-between gap-4 rounded-2xl px-5 py-3.5"
+      class="surface-card flex flex-col gap-3 rounded-2xl p-4 sm:px-5 sm:py-3.5 lg:flex-row lg:items-center lg:justify-between"
     >
-      <div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
+      <div class="flex flex-col gap-2.5 text-xs sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6 sm:gap-y-2">
         <div>
           <span class="block text-[11px] font-semibold uppercase tracking-wider text-[#596070]">
             Guardar no próximo salário
@@ -86,12 +89,12 @@ async function handleDrawerClose() {
           </span>
         </div>
 
-        <div class="h-7 w-px bg-[#DFE3EA] hidden sm:block" />
+        <div class="hidden h-7 w-px bg-[#DFE3EA] sm:block" />
 
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
           <span class="inline-flex items-center gap-1.5 text-[#596070]">
-            <span class="h-2 w-2 rounded-sm bg-[#0284C7]" />
-            Boleto/Fixos:
+            <span class="h-2 w-2 shrink-0 rounded-sm bg-[#0284C7]" />
+            <span>Boleto/Fixos:</span>
             <strong class="font-mono-num text-[#12151C]">
               {{ formatCentsToBRL(planningStore.overview.boleto_fixed_remaining_cents) }}
             </strong>
@@ -101,7 +104,7 @@ async function handleDrawerClose() {
             class="inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[#596070] transition-colors hover:bg-[#ECEDF1]"
             @click="workspaceStore.setSection('cards')"
           >
-            <span class="h-2 w-2 rounded-sm bg-[#820AD1]" />
+            <span class="h-2 w-2 shrink-0 rounded-sm bg-[#820AD1]" />
             <span>
               Cartão{{ totalOpenCardsCents > planningStore.overview.credit_card_remaining_cents ? ' (próxima fatura)' : '' }}:
             </span>
@@ -114,8 +117,8 @@ async function handleDrawerClose() {
             </strong>
           </button>
           <span class="inline-flex items-center gap-1.5 text-[#596070]">
-            <span class="h-2 w-2 rounded-sm bg-[#157A4B]" />
-            Investir:
+            <span class="h-2 w-2 shrink-0 rounded-sm bg-[#157A4B]" />
+            <span>Investir:</span>
             <strong class="font-mono-num text-[#157A4B]">
               {{ formatCentsToBRL(planningStore.overview.recommended_investment_cents) }}
             </strong>
@@ -125,23 +128,25 @@ async function handleDrawerClose() {
 
       <button
         type="button"
-        class="inline-flex items-center gap-1.5 rounded-lg bg-[#ECEDF1] px-3 py-1.5 text-xs font-semibold text-[#1C3294] transition-colors hover:bg-[#E2E5EC]"
+        class="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-lg bg-[#ECEDF1] px-3 py-1.5 text-xs font-semibold text-[#1C3294] transition-colors hover:bg-[#E2E5EC] sm:min-h-0 sm:w-auto sm:justify-start"
         @click="workspaceStore.setSection('planning')"
       >
         Gerenciar salário e gastos mensais
-        <ArrowRight class="h-3.5 w-3.5" :stroke-width="2" />
+        <ArrowRight class="h-3.5 w-3.5 shrink-0" :stroke-width="2" />
       </button>
     </section>
 
-    <KeepAlive>
-      <component :is="activeSectionComponent" />
-    </KeepAlive>
+    <Transition name="page-fade" mode="out-in">
+      <KeepAlive>
+        <component :is="activeSectionComponent" :key="workspaceStore.activeSection" />
+      </KeepAlive>
+    </Transition>
 
     <BaseDrawer
       :open="workspaceStore.activeDrawer === 'accounts'"
       title="Contas financeiras"
       subtitle="Saldos reais e projetados calculados a partir dos lançamentos efetivados e pendentes."
-      @close="handleDrawerClose"
+      @close="workspaceStore.closeDrawer()"
     >
       <AccountsView embedded />
     </BaseDrawer>
@@ -150,7 +155,7 @@ async function handleDrawerClose() {
       :open="workspaceStore.activeDrawer === 'categories'"
       title="Categorias e subcategorias"
       subtitle="Organize receitas e despesas em até dois níveis com cores personalizadas."
-      @close="handleDrawerClose"
+      @close="workspaceStore.closeDrawer()"
     >
       <CategoriesView embedded />
     </BaseDrawer>
@@ -158,8 +163,8 @@ async function handleDrawerClose() {
     <BaseDrawer
       :open="workspaceStore.activeDrawer === 'backups'"
       title="Backups e restauração"
-      subtitle="Snapshots consistentes do banco SQLite com validação de integridade."
-      @close="handleDrawerClose"
+      subtitle="Cópias locais do seu banco financeiro para proteção e recuperação rápida."
+      @close="workspaceStore.closeDrawer()"
     >
       <BackupsView embedded />
     </BaseDrawer>

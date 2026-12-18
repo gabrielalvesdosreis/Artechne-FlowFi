@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { ref, watch } from 'vue'
 import BaseModal from '@/shared/components/BaseModal.vue'
+import CategorySelectField from '@/shared/components/CategorySelectField.vue'
+import DatePickerField from '@/shared/components/DatePickerField.vue'
 import { ApiError } from '@/shared/api/client'
 import { centsToInputValue, parseBRLInputToCents, todayISODate } from '@/shared/utils/money'
 import { transactionsApi } from '../api'
@@ -18,14 +20,14 @@ const props = withDefaults(defineProps<Props>(), {
 
 const emit = defineEmits<{
   close: []
-  saved: []
+  saved: [message: string]
 }>()
 
 const financeStore = useFinanceStore()
 
 const type = ref<EntryType>('expense')
 const accountId = ref<number | ''>('')
-const categoryId = ref<number | ''>('')
+const categoryId = ref<number | null>(null)
 const amountInput = ref('')
 const occurredOn = ref(todayISODate())
 const description = ref('')
@@ -33,8 +35,6 @@ const notes = ref('')
 const status = ref<TransactionStatus>('settled')
 const saving = ref(false)
 const formError = ref<string | null>(null)
-
-const availableCategories = computed(() => financeStore.categoriesByKind(type.value))
 
 watch(
   () => [props.open, props.editing] as const,
@@ -45,7 +45,7 @@ watch(
     if (props.editing && props.editing.type !== 'transfer') {
       type.value = props.editing.type
       accountId.value = props.editing.account_id
-      categoryId.value = props.editing.category_id ?? ''
+      categoryId.value = props.editing.category_id ?? null
       amountInput.value = centsToInputValue(props.editing.amount_cents)
       occurredOn.value = props.editing.occurred_on
       description.value = props.editing.description
@@ -56,7 +56,7 @@ watch(
 
     type.value = 'expense'
     accountId.value = financeStore.activeAccounts[0]?.id ?? ''
-    categoryId.value = ''
+    categoryId.value = financeStore.categoriesByKind('expense')[0]?.id ?? null
     amountInput.value = ''
     occurredOn.value = todayISODate()
     description.value = ''
@@ -65,16 +65,23 @@ watch(
   },
 )
 
-watch(type, () => {
-  if (categoryId.value === '') return
-  const stillMatches = availableCategories.value.some((c) => c.id === categoryId.value)
-  if (!stillMatches) categoryId.value = ''
+watch(type, (nextKind) => {
+  const options = financeStore.categoriesByKind(nextKind)
+  if (categoryId.value !== null && options.some((c) => c.id === categoryId.value)) {
+    return
+  }
+  categoryId.value = options[0]?.id ?? null
 })
 
 async function handleSubmit() {
   formError.value = null
   if (accountId.value === '') {
     formError.value = 'Selecione uma conta.'
+    return
+  }
+
+  if (categoryId.value === null) {
+    formError.value = 'Selecione ou crie uma categoria obrigatória.'
     return
   }
 
@@ -93,7 +100,7 @@ async function handleSubmit() {
   try {
     const payload = {
       account_id: Number(accountId.value),
-      category_id: categoryId.value === '' ? null : Number(categoryId.value),
+      category_id: categoryId.value,
       type: type.value,
       amount_cents: cents,
       occurred_on: occurredOn.value,
@@ -104,10 +111,11 @@ async function handleSubmit() {
 
     if (props.editing) {
       await transactionsApi.update(props.editing.id, payload)
+      emit('saved', 'Lançamento atualizado.')
     } else {
       await transactionsApi.create(payload)
+      emit('saved', 'Lançamento registrado.')
     }
-    emit('saved')
     emit('close')
   } catch (err) {
     formError.value = err instanceof ApiError ? err.message : 'Erro ao salvar lançamento.'
@@ -159,11 +167,11 @@ async function handleSubmit() {
           maxlength="255"
           required
           placeholder="Ex.: Supermercado, Salário"
-          class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3.5 py-2 text-sm text-[#12151C] placeholder-[#7B8292] focus:border-[#1C3294] focus:bg-white focus:outline-none"
+          class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3.5 py-2 text-base text-[#12151C] placeholder-[#7B8292] focus:border-[#1C3294] focus:bg-white focus:outline-none sm:text-sm"
         />
       </div>
 
-      <div class="grid grid-cols-2 gap-4">
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <label class="mb-1.5 block text-xs font-semibold text-[#596070]">Valor (R$)</label>
           <input
@@ -172,69 +180,52 @@ async function handleSubmit() {
             inputmode="decimal"
             required
             placeholder="0,00"
-            class="font-mono-num w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3.5 py-2 text-sm text-[#12151C] placeholder-[#7B8292] focus:border-[#1C3294] focus:bg-white focus:outline-none"
+            class="font-mono-num w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3.5 py-2 text-base text-[#12151C] placeholder-[#7B8292] focus:border-[#1C3294] focus:bg-white focus:outline-none sm:text-sm"
           />
         </div>
         <div>
           <label class="mb-1.5 block text-xs font-semibold text-[#596070]">Data</label>
-          <input
-            v-model="occurredOn"
-            type="date"
-            required
-            class="font-mono-num w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3.5 py-2 text-sm text-[#12151C] focus:border-[#1C3294] focus:bg-white focus:outline-none"
-          />
+          <DatePickerField v-model="occurredOn" required aria-label="Data do lançamento" />
         </div>
       </div>
 
-      <div class="grid grid-cols-2 gap-4">
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <label class="mb-1.5 block text-xs font-semibold text-[#596070]">Conta</label>
           <select
             v-model="accountId"
             required
-            class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C] focus:border-[#1C3294] focus:bg-white focus:outline-none"
+            class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-base text-[#12151C] focus:border-[#1C3294] focus:bg-white focus:outline-none sm:text-sm"
           >
             <option value="" disabled>Selecione...</option>
             <option v-for="acc in financeStore.activeAccounts" :key="acc.id" :value="acc.id">
-              {{ acc.name }}
+              {{ acc.name }} ({{ acc.ownership_type.toUpperCase() }})
             </option>
           </select>
         </div>
 
-        <div>
-          <label class="mb-1.5 block text-xs font-semibold text-[#596070]">Categoria</label>
-          <select
-            v-model="categoryId"
-            class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C] focus:border-[#1C3294] focus:bg-white focus:outline-none"
-          >
-            <option value="">Sem categoria</option>
-            <option v-for="cat in availableCategories" :key="cat.id" :value="cat.id">
-              {{ cat.parent_name ? `${cat.parent_name}: ${cat.name}` : cat.name }}
-            </option>
-          </select>
-        </div>
-      </div>
-
-      <div class="grid grid-cols-2 gap-4">
         <div>
           <label class="mb-1.5 block text-xs font-semibold text-[#596070]">Status</label>
           <select
             v-model="status"
-            class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C] focus:border-[#1C3294] focus:bg-white focus:outline-none"
+            class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-base text-[#12151C] focus:border-[#1C3294] focus:bg-white focus:outline-none sm:text-sm"
           >
             <option value="settled">Efetivado</option>
             <option value="pending">Pendente</option>
           </select>
         </div>
-        <div>
-          <label class="mb-1.5 block text-xs font-semibold text-[#596070]">Observações</label>
-          <input
-            v-model="notes"
-            type="text"
-            placeholder="Opcional"
-            class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3.5 py-2 text-sm text-[#12151C] placeholder-[#7B8292] focus:border-[#1C3294] focus:bg-white focus:outline-none"
-          />
-        </div>
+      </div>
+
+      <CategorySelectField v-model="categoryId" :kind="type" label="Categoria" required />
+
+      <div>
+        <label class="mb-1.5 block text-xs font-semibold text-[#596070]">Observações</label>
+        <input
+          v-model="notes"
+          type="text"
+          placeholder="Opcional"
+          class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3.5 py-2 text-base text-[#12151C] placeholder-[#7B8292] focus:border-[#1C3294] focus:bg-white focus:outline-none sm:text-sm"
+        />
       </div>
 
       <p

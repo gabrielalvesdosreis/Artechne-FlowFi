@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import BaseModal from '@/shared/components/BaseModal.vue'
+import DatePickerField from '@/shared/components/DatePickerField.vue'
 import { ApiError } from '@/shared/api/client'
 import { useFinanceStore } from '@/modules/finance/stores/financeStore'
 import { analyticsApi, dashboardsApi } from '../api'
@@ -256,12 +257,12 @@ async function handleSubmit() {
           </p>
         </div>
 
-        <div v-if="currentMetricMeta" class="grid grid-cols-2 gap-3">
+        <div v-if="currentMetricMeta" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <label class="mb-1.5 block text-xs font-semibold text-[#596070]">Visualização</label>
             <select
               v-model="visual.chart_type"
-              class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C] focus:border-[#1C3294] focus:bg-white focus:outline-none"
+              class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-base text-[#12151C] focus:border-[#1C3294] focus:bg-white focus:outline-none sm:text-sm"
             >
               <option
                 v-for="ct in currentMetricMeta.supported_chart_types"
@@ -277,7 +278,7 @@ async function handleSubmit() {
             <label class="mb-1.5 block text-xs font-semibold text-[#596070]">Agrupamento</label>
             <select
               v-model="filters.group_by"
-              class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C] focus:border-[#1C3294] focus:bg-white focus:outline-none"
+              class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-base text-[#12151C] focus:border-[#1C3294] focus:bg-white focus:outline-none sm:text-sm"
             >
               <option value="month">Mensal</option>
               <option value="day">Diário</option>
@@ -291,13 +292,13 @@ async function handleSubmit() {
               type="number"
               min="1"
               max="50"
-              class="font-mono-num w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C] focus:border-[#1C3294] focus:bg-white focus:outline-none"
+              class="font-mono-num w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-base text-[#12151C] focus:border-[#1C3294] focus:bg-white focus:outline-none sm:text-sm"
             />
           </div>
         </div>
 
         <div class="space-y-3 rounded-xl border border-[#DFE3EA] bg-[#FAFBFD] p-3.5">
-          <div class="flex items-center justify-between">
+          <div class="flex flex-wrap items-center justify-between gap-2">
             <span class="text-xs font-semibold uppercase tracking-wider text-[#596070]">
               Filtros do widget
             </span>
@@ -307,12 +308,12 @@ async function handleSubmit() {
             </label>
           </div>
 
-          <div class="grid grid-cols-2 gap-3">
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label class="mb-1 block text-[11px] font-medium text-[#596070]">Período</label>
               <select
                 v-model="filters.date_preset"
-                class="w-full rounded-lg border border-[#DFE3EA] bg-white px-2.5 py-1.5 text-xs text-[#12151C]"
+                class="w-full rounded-lg border border-[#DFE3EA] bg-white px-2.5 py-2 text-base text-[#12151C] sm:py-1.5 sm:text-xs"
               >
                 <option value="current_month">Mês atual</option>
                 <option value="last_30_days">Últimos 30 dias</option>
@@ -331,22 +332,14 @@ async function handleSubmit() {
             </div>
           </div>
 
-          <div v-if="filters.date_preset === 'custom'" class="grid grid-cols-2 gap-3">
+          <div v-if="filters.date_preset === 'custom'" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label class="mb-1 block text-[11px] font-medium text-[#596070]">De</label>
-              <input
-                v-model="filters.date_from"
-                type="date"
-                class="font-mono-num w-full rounded-lg border border-[#DFE3EA] bg-white px-2.5 py-1.5 text-xs text-[#12151C]"
-              />
+              <DatePickerField v-model="filters.date_from" clearable aria-label="Data inicial" />
             </div>
             <div>
               <label class="mb-1 block text-[11px] font-medium text-[#596070]">Até</label>
-              <input
-                v-model="filters.date_to"
-                type="date"
-                class="font-mono-num w-full rounded-lg border border-[#DFE3EA] bg-white px-2.5 py-1.5 text-xs text-[#12151C]"
-              />
+              <DatePickerField v-model="filters.date_to" clearable aria-label="Data final" />
             </div>
           </div>
 

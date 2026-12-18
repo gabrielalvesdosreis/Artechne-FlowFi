@@ -72,9 +72,9 @@ const sixMonthCumulativeInvestment = computed(() => {
 </script>
 
 <template>
-  <div class="space-y-5">
-    <div class="grid gap-5 lg:grid-cols-12">
-      <section class="surface-card flex flex-col justify-between rounded-2xl p-5 lg:col-span-5">
+  <div class="space-y-4 sm:space-y-5">
+    <div class="grid gap-4 sm:gap-5 lg:grid-cols-12">
+      <section class="surface-card flex min-w-0 flex-col justify-between rounded-2xl p-4 sm:p-5 lg:col-span-5">
         <div>
           <p class="text-[11px] font-semibold uppercase tracking-wider text-[#596070]">
             Alocação recomendada no recebimento ({{ overview.billing_month }})
@@ -82,13 +82,13 @@ const sixMonthCumulativeInvestment = computed(() => {
           <div class="mt-3 flex flex-wrap items-baseline justify-between gap-4 border-b border-[#ECEDF1] pb-4">
             <div>
               <span class="text-xs font-medium text-[#596070]">Manter guardado p/ contas</span>
-              <p class="font-mono-num mt-0.5 text-2xl font-bold text-[#12151C]">
+              <p class="font-mono-num mt-0.5 text-xl font-bold text-[#12151C] sm:text-2xl">
                 {{ formatCentsToBRL(overview.recommended_reserve_to_hold_cents) }}
               </p>
             </div>
-            <div class="text-right">
+            <div class="sm:text-right">
               <span class="text-xs font-medium text-[#596070]">Livre para investir</span>
-              <p class="font-mono-num mt-0.5 text-2xl font-bold text-[#157A4B]">
+              <p class="font-mono-num mt-0.5 text-xl font-bold text-[#157A4B] sm:text-2xl">
                 {{ formatCentsToBRL(overview.recommended_investment_cents) }}
               </p>
             </div>
@@ -160,7 +160,7 @@ const sixMonthCumulativeInvestment = computed(() => {
         </div>
       </section>
 
-      <section class="surface-card rounded-2xl p-5 lg:col-span-7">
+      <section class="surface-card min-w-0 rounded-2xl p-4 sm:p-5 lg:col-span-7">
         <div class="flex items-center justify-between border-b border-[#ECEDF1] pb-3">
           <div>
             <h3 class="text-sm font-bold text-[#12151C]">
@@ -183,17 +183,17 @@ const sixMonthCumulativeInvestment = computed(() => {
       </section>
     </div>
 
-    <section class="surface-card rounded-2xl p-5">
-      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#ECEDF1] pb-3">
-        <div>
-          <h3 class="text-sm font-bold text-[#12151C]">
+    <section class="surface-card min-w-0 rounded-2xl p-4 sm:p-5">
+      <div class="flex flex-col gap-2.5 border-b border-[#ECEDF1] pb-3 sm:flex-row sm:items-center sm:justify-between">
+        <div class="min-w-0">
+          <h3 class="break-words text-sm font-bold text-[#12151C]">
             Previsão de gastos (fixo, cartão e variável) e capacidade de investimentos (6 meses)
           </h3>
           <p class="text-xs text-[#596070]">
             Cruza salário, faturamentos externos cadastrados e compromissos mensais por modalidade
           </p>
         </div>
-        <div class="text-right">
+        <div class="shrink-0 sm:text-right">
           <span class="block text-[11px] font-medium uppercase tracking-wider text-[#596070]">
             Acumulado projetado em 6 meses
           </span>
@@ -207,7 +207,36 @@ const sixMonthCumulativeInvestment = computed(() => {
         <EChartCanvas v-if="forecastOption" :option="forecastOption" />
       </div>
 
-      <div v-if="overview.forecast_months.length" class="mt-4 overflow-x-auto border-t border-[#ECEDF1] pt-3">
+      <div v-if="overview.forecast_months.length" class="mt-4 divide-y divide-[#ECEDF1] border-t border-[#ECEDF1] pt-3 sm:hidden">
+        <div v-for="pt in overview.forecast_months" :key="`mob-fc-${pt.month}`" class="space-y-1.5 py-2.5 text-xs">
+          <div class="flex items-center justify-between">
+            <span class="font-mono-num font-bold text-[#12151C]">{{ pt.month }}</span>
+            <span class="font-mono-num font-bold text-[#157A4B]">
+              Aporte: {{ formatCentsToBRL(pt.recommended_investment_cents) }}
+            </span>
+          </div>
+          <div class="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-[#596070]">
+            <div class="flex justify-between">
+              <span>Entradas:</span>
+              <span class="font-mono-num text-[#12151C]">{{ formatCentsToBRL(pt.salary_cents + pt.external_revenues_cents) }}</span>
+            </div>
+            <div class="flex justify-between">
+              <span>Fixos:</span>
+              <span class="font-mono-num text-[#12151C]">{{ formatCentsToBRL(pt.boleto_fixed_cents) }}</span>
+            </div>
+            <div class="flex justify-between">
+              <span>Cartão:</span>
+              <span class="font-mono-num text-[#6D28D9]">{{ formatCentsToBRL(pt.credit_card_cents) }}</span>
+            </div>
+            <div class="flex justify-between">
+              <span>Acumulado:</span>
+              <span class="font-mono-num font-semibold text-[#1C3294]">{{ formatCentsToBRL(pt.cumulative_investment_cents) }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div v-if="overview.forecast_months.length" class="mt-4 hidden overflow-x-auto border-t border-[#ECEDF1] pt-3 sm:block">
         <table class="min-w-full divide-y divide-[#ECEDF1] text-left text-xs">
           <thead class="font-semibold uppercase tracking-wider text-[#596070]">
             <tr>

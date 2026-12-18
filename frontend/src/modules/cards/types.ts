@@ -1,9 +1,12 @@
+import type { OwnershipType } from '@/modules/finance/types'
+
 export type CardPurchaseAmountMode = 'total' | 'installment'
 export type StatementStatus = 'paid' | 'closed_unpaid' | 'open' | 'future'
 
 export interface CreditCard {
   id: number
   name: string
+  ownership_type: OwnershipType
   color: string
   limit_cents: number
   closing_day: number
@@ -24,6 +27,7 @@ export interface CreditCard {
 
 export interface CreditCardPayload {
   name: string
+  ownership_type: OwnershipType
   color: string
   limit_cents: number
   closing_day: number
@@ -58,7 +62,7 @@ export interface CardEntry {
 
 export interface CardEntryCreatePayload {
   description: string
-  category_id: number | null
+  category_id: number
   amount_mode: CardPurchaseAmountMode
   amount_cents: number
   installment_total: number

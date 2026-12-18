@@ -25,7 +25,7 @@ async function submit() {
       aria-labelledby="login-heading"
     >
       <div class="flex items-center gap-3 border-b border-[#ECEDF1] pb-5">
-        <ArtechneLogo variant="duotone" size-class="h-8 w-10 shrink-0" />
+        <ArtechneLogo variant="duotone" size-class="h-10 w-10 shrink-0" />
         <div class="leading-tight">
           <h1 id="login-heading" class="text-base font-bold tracking-tight text-[#12151C]">
             Artechne Organizze
@@ -55,7 +55,7 @@ async function submit() {
             required
             autofocus
             placeholder="admin"
-            class="mt-1.5 w-full rounded-lg border border-[#DFE3EA] bg-white px-3 py-2 text-sm text-[#12151C] placeholder-[#7B8292] focus:border-[#1C3294] focus:outline-none"
+            class="mt-1.5 w-full rounded-lg border border-[#DFE3EA] bg-white px-3 py-2 text-base text-[#12151C] placeholder-[#7B8292] focus:border-[#1C3294] focus:outline-none sm:text-sm"
           />
         </div>
 
@@ -70,7 +70,7 @@ async function submit() {
             autocomplete="current-password"
             required
             placeholder="••••••••••••"
-            class="mt-1.5 w-full rounded-lg border border-[#DFE3EA] bg-white px-3 py-2 text-sm text-[#12151C] placeholder-[#7B8292] focus:border-[#1C3294] focus:outline-none"
+            class="mt-1.5 w-full rounded-lg border border-[#DFE3EA] bg-white px-3 py-2 text-base text-[#12151C] placeholder-[#7B8292] focus:border-[#1C3294] focus:outline-none sm:text-sm"
           />
         </div>
 

@@ -55,6 +55,7 @@ function buildBreakdownOption(result: BreakdownResult, visual: VisualConfig): EC
       backgroundColor: 'transparent',
       tooltip: {
         trigger: 'item',
+        confine: true,
         backgroundColor: '#FFFFFF',
         borderColor: '#DFE3EA',
         borderWidth: 1,
@@ -108,6 +109,7 @@ function buildBreakdownOption(result: BreakdownResult, visual: VisualConfig): EC
     backgroundColor: 'transparent',
     tooltip: {
       trigger: 'axis',
+      confine: true,
       axisPointer: { type: 'shadow' },
       backgroundColor: '#FFFFFF',
       borderColor: '#DFE3EA',
@@ -120,7 +122,12 @@ function buildBreakdownOption(result: BreakdownResult, visual: VisualConfig): EC
     xAxis: {
       type: 'category',
       data: result.items.map((i) => i.label),
-      axisLabel: { color: '#596070', fontFamily: 'Manrope, sans-serif', fontSize: 11 },
+      axisLabel: {
+        color: '#596070',
+        fontFamily: 'Manrope, sans-serif',
+        fontSize: 11,
+        hideOverlap: true,
+      },
       axisLine: { lineStyle: { color: '#DFE3EA' } },
       axisTick: { show: false },
     },
@@ -169,6 +176,7 @@ function buildTimeSeriesOption(result: TimeSeriesResult, visual: VisualConfig): 
     backgroundColor: 'transparent',
     tooltip: {
       trigger: 'axis',
+      confine: true,
       backgroundColor: '#FFFFFF',
       borderColor: '#DFE3EA',
       borderWidth: 1,
@@ -200,6 +208,7 @@ function buildTimeSeriesOption(result: TimeSeriesResult, visual: VisualConfig): 
         color: '#596070',
         fontFamily: 'Geist Mono Variable, monospace',
         fontSize: 11,
+        hideOverlap: true,
         formatter: (value: string) => formatAxisPeriodLabel(value),
       },
       axisLine: { lineStyle: { color: '#DFE3EA' } },

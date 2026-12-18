@@ -3,8 +3,9 @@ import { ref, watch } from 'vue'
 import BaseModal from '@/shared/components/BaseModal.vue'
 import ColorPalettePicker from '@/shared/components/ColorPalettePicker.vue'
 import { ApiError } from '@/shared/api/client'
-import { centsToInputValue, parseBRLInputToCents } from '@/shared/utils/money'
 import { useFinanceStore } from '@/modules/finance/stores/financeStore'
+import type { OwnershipType } from '@/modules/finance/types'
+import { centsToInputValue, parseBRLInputToCents } from '@/shared/utils/money'
 import { cardsApi } from '../api'
 import type { CreditCard } from '../types'
 
@@ -23,6 +24,7 @@ const emit = defineEmits<{
 const financeStore = useFinanceStore()
 
 const name = ref('')
+const ownershipType = ref<OwnershipType>('pf')
 const limitInput = ref('3000,00')
 const closingDay = ref(25)
 const dueDay = ref(5)
@@ -39,6 +41,7 @@ watch(
     errorMsg.value = null
     if (card) {
       name.value = card.name
+      ownershipType.value = card.ownership_type
       limitInput.value = centsToInputValue(card.limit_cents)
       closingDay.value = card.closing_day
       dueDay.value = card.due_day
@@ -47,6 +50,7 @@ watch(
       notes.value = card.notes ?? ''
     } else {
       name.value = ''
+      ownershipType.value = 'pf'
       limitInput.value = '3000,00'
       closingDay.value = 25
       dueDay.value = 5
@@ -70,6 +74,7 @@ async function handleSubmit() {
   try {
     const payload = {
       name: name.value.trim(),
+      ownership_type: ownershipType.value,
       limit_cents: limitCents,
       closing_day: Number(closingDay.value),
       due_day: Number(dueDay.value),
@@ -98,6 +103,33 @@ async function handleSubmit() {
     @close="emit('close')"
   >
     <form class="space-y-4" @submit.prevent="handleSubmit">
+      <div class="grid grid-cols-2 gap-1 rounded-xl bg-[#ECEDF1] p-1">
+        <button
+          type="button"
+          class="rounded-lg py-2 text-xs font-semibold transition-colors sm:text-sm"
+          :class="
+            ownershipType === 'pf'
+              ? 'bg-white text-[#12151C] shadow-xs'
+              : 'text-[#596070] hover:text-[#12151C]'
+          "
+          @click="ownershipType = 'pf'"
+        >
+          Pessoa Física (PF)
+        </button>
+        <button
+          type="button"
+          class="rounded-lg py-2 text-xs font-semibold transition-colors sm:text-sm"
+          :class="
+            ownershipType === 'pj'
+              ? 'bg-white text-[#1C3294] shadow-xs'
+              : 'text-[#596070] hover:text-[#12151C]'
+          "
+          @click="ownershipType = 'pj'"
+        >
+          Pessoa Jurídica (PJ)
+        </button>
+      </div>
+
       <div class="grid gap-3 sm:grid-cols-2">
         <div>
           <label class="mb-1 block text-xs font-semibold text-[#596070]">Nome do cartão</label>
@@ -106,8 +138,8 @@ async function handleSubmit() {
             type="text"
             required
             maxlength="80"
-            placeholder="Ex.: Nubank, Caixa, Inter"
-            class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C] focus:border-[#1C3294] focus:bg-white focus:outline-none"
+            placeholder="Ex.: Nubank, Caixa, Inter PJ"
+            class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-base text-[#12151C] focus:border-[#1C3294] focus:bg-white focus:outline-none sm:text-sm"
           />
         </div>
         <div>
@@ -117,7 +149,7 @@ async function handleSubmit() {
             type="text"
             inputmode="decimal"
             required
-            class="font-mono-num w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C] focus:border-[#1C3294] focus:bg-white focus:outline-none"
+            class="font-mono-num w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-base text-[#12151C] focus:border-[#1C3294] focus:bg-white focus:outline-none sm:text-sm"
           />
         </div>
       </div>
@@ -131,7 +163,7 @@ async function handleSubmit() {
             min="1"
             max="31"
             required
-            class="font-mono-num w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C]"
+            class="font-mono-num w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-base text-[#12151C] sm:text-sm"
           />
         </div>
         <div>
@@ -142,14 +174,14 @@ async function handleSubmit() {
             min="1"
             max="31"
             required
-            class="font-mono-num w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C]"
+            class="font-mono-num w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-base text-[#12151C] sm:text-sm"
           />
         </div>
         <div>
           <label class="mb-1 block text-xs font-semibold text-[#596070]">Conta padrão débito</label>
           <select
             v-model="defaultAccountId"
-            class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C]"
+            class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-base text-[#12151C] sm:text-sm"
           >
             <option value="">Selecionar ao pagar</option>
             <option v-for="acc in financeStore.activeAccounts" :key="acc.id" :value="acc.id">
@@ -168,7 +200,7 @@ async function handleSubmit() {
           type="text"
           maxlength="2000"
           placeholder="Ex.: Melhor dia de compra dia 25"
-          class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C]"
+          class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-base text-[#12151C] sm:text-sm"
         />
       </div>
 

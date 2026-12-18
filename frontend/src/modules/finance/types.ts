@@ -1,4 +1,5 @@
 export type AccountType = 'checking' | 'cash' | 'savings' | 'investment'
+export type OwnershipType = 'pf' | 'pj'
 export type CategoryKind = 'income' | 'expense'
 export type TransactionType = 'income' | 'expense' | 'transfer'
 export type EntryType = 'income' | 'expense'
@@ -9,6 +10,7 @@ export interface Account {
   id: number
   name: string
   type: AccountType
+  ownership_type: OwnershipType
   initial_balance_cents: number
   current_balance_cents: number
   projected_balance_cents: number
@@ -22,6 +24,7 @@ export interface Account {
 export interface AccountCreatePayload {
   name: string
   type: AccountType
+  ownership_type: OwnershipType
   initial_balance_cents: number
   currency?: string
   color: string
@@ -30,6 +33,7 @@ export interface AccountCreatePayload {
 export interface AccountUpdatePayload {
   name?: string
   type?: AccountType
+  ownership_type?: OwnershipType
   initial_balance_cents?: number
   color?: string
   is_archived?: boolean
@@ -87,7 +91,7 @@ export interface Transaction {
 
 export interface TransactionCreatePayload {
   account_id: number
-  category_id: number | null
+  category_id: number
   type: EntryType
   amount_cents: number
   occurred_on: string

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import 'gridstack/dist/gridstack.min.css'
 import { GridStack, type GridItemHTMLElement, type GridStackNode } from 'gridstack'
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { nextTick, onActivated, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { DashboardWidget, WidgetLayoutPatchItem } from '../types'
 import WidgetShell from './WidgetShell.vue'
 
@@ -47,8 +47,10 @@ function collectLayoutItems(): WidgetLayoutPatchItem[] {
 }
 
 function scheduleLayoutEmit() {
+  if (!grid || grid.getColumn() !== 12) return
   window.clearTimeout(layoutDebounceTimer)
   layoutDebounceTimer = window.setTimeout(() => {
+    if (!grid || grid.getColumn() !== 12) return
     const items = collectLayoutItems()
     if (items.length > 0) {
       emit('layoutChange', items)
@@ -61,6 +63,15 @@ onMounted(() => {
   grid = GridStack.init(
     {
       column: 12,
+      columnOpts: {
+        breakpointForWindow: true,
+        columnMax: 12,
+        layout: 'compact',
+        breakpoints: [
+          { w: 1023, c: 6 },
+          { w: 767, c: 1 },
+        ],
+      },
       cellHeight: props.cellHeight,
       margin: props.margin,
       mode: 'top',
@@ -76,6 +87,10 @@ onMounted(() => {
   grid.on('dragstop resizestop', () => {
     scheduleLayoutEmit()
   })
+})
+
+onActivated(() => {
+  grid?.onResize()
 })
 
 watch(
