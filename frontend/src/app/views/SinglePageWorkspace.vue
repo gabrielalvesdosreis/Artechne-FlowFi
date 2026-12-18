@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { ArrowRight } from '@lucide/vue'
-import { defineAsyncComponent, watch } from 'vue'
+import { computed, defineAsyncComponent, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { formatCentsToBRL } from '@/shared/utils/money'
 import BaseDrawer from '@/shared/components/BaseDrawer.vue'
+import DashboardsView from '@/modules/dashboards/views/DashboardsView.vue'
 import { usePlanningStore } from '@/modules/planning/planningStore'
+import { useCardsStore } from '@/modules/cards/cardsStore'
 import { useFinanceStore } from '@/modules/finance/stores/financeStore'
 import {
   useWorkspaceStore,
@@ -12,11 +14,11 @@ import {
   type WorkspaceSection,
 } from '../stores/workspaceStore'
 
-const DashboardsView = defineAsyncComponent(
-  () => import('@/modules/dashboards/views/DashboardsView.vue'),
-)
 const PlanningWorkspaceView = defineAsyncComponent(
   () => import('@/modules/planning/views/PlanningWorkspaceView.vue'),
+)
+const CardsWorkspaceView = defineAsyncComponent(
+  () => import('@/modules/cards/views/CardsWorkspaceView.vue'),
 )
 const TransactionsView = defineAsyncComponent(
   () => import('@/modules/finance/views/TransactionsView.vue'),
@@ -34,6 +36,7 @@ const BackupsView = defineAsyncComponent(
 const route = useRoute()
 const workspaceStore = useWorkspaceStore()
 const planningStore = usePlanningStore()
+const cardsStore = useCardsStore()
 const financeStore = useFinanceStore()
 
 watch(
@@ -49,9 +52,20 @@ watch(
   { immediate: true },
 )
 
+const activeSectionComponent = computed(() => {
+  if (workspaceStore.activeSection === 'planning') return PlanningWorkspaceView
+  if (workspaceStore.activeSection === 'cards') return CardsWorkspaceView
+  if (workspaceStore.activeSection === 'transactions') return TransactionsView
+  return DashboardsView
+})
+
+const totalOpenCardsCents = computed(() =>
+  cardsStore.activeCards.reduce((acc, card) => acc + card.current_statement_cents, 0),
+)
+
 async function handleDrawerClose() {
   workspaceStore.closeDrawer()
-  await Promise.all([financeStore.loadMetadata(), planningStore.refreshAll()])
+  await Promise.all([financeStore.loadMetadata(), planningStore.refreshAll(), cardsStore.loadCards(false)])
   workspaceStore.notifyDataChanged()
 }
 </script>
@@ -82,13 +96,23 @@ async function handleDrawerClose() {
               {{ formatCentsToBRL(planningStore.overview.boleto_fixed_remaining_cents) }}
             </strong>
           </span>
-          <span class="inline-flex items-center gap-1.5 text-[#596070]">
+          <button
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[#596070] transition-colors hover:bg-[#ECEDF1]"
+            @click="workspaceStore.setSection('cards')"
+          >
             <span class="h-2 w-2 rounded-sm bg-[#820AD1]" />
-            Cartão:
+            <span>
+              Cartão{{ totalOpenCardsCents > planningStore.overview.credit_card_remaining_cents ? ' (próxima fatura)' : '' }}:
+            </span>
             <strong class="font-mono-num text-[#6D28D9]">
-              {{ formatCentsToBRL(planningStore.overview.credit_card_remaining_cents) }}
+              {{
+                formatCentsToBRL(
+                  Math.max(planningStore.overview.credit_card_remaining_cents, totalOpenCardsCents),
+                )
+              }}
             </strong>
-          </span>
+          </button>
           <span class="inline-flex items-center gap-1.5 text-[#596070]">
             <span class="h-2 w-2 rounded-sm bg-[#157A4B]" />
             Investir:
@@ -109,9 +133,9 @@ async function handleDrawerClose() {
       </button>
     </section>
 
-    <DashboardsView v-if="workspaceStore.activeSection === 'overview'" />
-    <PlanningWorkspaceView v-else-if="workspaceStore.activeSection === 'planning'" />
-    <TransactionsView v-else />
+    <KeepAlive>
+      <component :is="activeSectionComponent" />
+    </KeepAlive>
 
     <BaseDrawer
       :open="workspaceStore.activeDrawer === 'accounts'"

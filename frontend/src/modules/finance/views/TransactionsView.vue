@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref, watch } from 'vue'
 import { ArrowLeftRight, Pencil, Plus, ReceiptText, RotateCcw, Search, Trash2 } from '@lucide/vue'
 import EmptyState from '@/shared/components/EmptyState.vue'
 import { ApiError } from '@/shared/api/client'
@@ -133,8 +133,18 @@ async function handleDelete(tx: Transaction) {
 }
 
 onMounted(async () => {
-  await Promise.all([financeStore.loadMetadata(), loadTransactions()])
+  await Promise.all([
+    financeStore.accounts.length ? Promise.resolve() : financeStore.loadMetadata(),
+    loadTransactions(),
+  ])
 })
+
+watch(
+  () => workspaceStore.dataVersion,
+  () => {
+    void loadTransactions()
+  },
+)
 </script>
 
 <template>

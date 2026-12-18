@@ -10,6 +10,21 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/echarts') || id.includes('node_modules/zrender')) {
+            return 'vendor-echarts'
+          }
+          if (id.includes('node_modules/gridstack')) {
+            return 'vendor-gridstack'
+          }
+          return undefined
+        },
+      },
+    },
+  },
   server: {
     host: '127.0.0.1',
     port: 5173,

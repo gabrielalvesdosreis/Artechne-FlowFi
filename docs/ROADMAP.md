@@ -72,10 +72,10 @@ Este documento mantém o histórico vivo do que já foi construído e da lista c
 
 > Cada etapa abaixo será executada de forma incremental após validação e testes.
 
-### Fase 7 — Cartões de Crédito, Faturas, Parcelamentos e Gráfico Estilo Nubank
-- [ ] Cadastro de cartões de crédito (limite total, fechamento, vencimento, conta de débito)
-- [ ] Lançamentos no cartão à vista e **parcelados em Nx** com geração automática nos ciclos futuros e quitação de fatura sem duplicar despesa
-- [ ] Dashboard e **gráfico de faturas por ciclo mensal estilo Nubank** (fechadas, aberta atual e faturas futuras de parcelamentos + barra de limite)
+### Fase 7 — Cartões de Crédito, Faturas, Parcelamentos e Gráfico Estilo Nubank (`v0.4.0`) *(Concluída)*
+- [x] Cadastro de cartões de crédito (limite total, fechamento, vencimento, conta de débito e paleta de cores)
+- [x] Lançamentos no cartão à vista e **parcelados em Nx** (por valor total ou valor da parcela) com geração automática nos ciclos futuros e quitação de fatura sem duplicar despesa
+- [x] Aba `Cartões & Faturas` com **gráfico de faturas por ciclo mensal estilo Nubank** (pagas, aberta atual, fechadas e futuras de parcelamentos + barra de limite) e integração no `MetricRegistry` e na reserva do salário
 
 ### Módulos Opcionais Futuros (Sob Demanda)
 - [ ] **Importação Manual de Arquivos:** importador CSV / OFX e migração de planilhas/exports

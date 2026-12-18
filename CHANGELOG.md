@@ -4,6 +4,18 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo em p
 
 ---
 
+## [0.4.0] - 2026-12-18
+
+### Cartões de Crédito, Parcelamentos e Gráfico Estilo Nubank (Fase 7)
+- Adicionada migração Alembic `0004` (`credit_cards`, `card_entries`, `card_statement_payments` e vínculo opcional `credit_card_id` em `monthly_commitments`).
+- Implementado módulo `backend/app/modules/cards/` com CRUD de cartões (limite, fechamento, vencimento, conta padrão de débito e cor personalizada), cálculo automático do ciclo por dia de fechamento e lançamento de compras à vista ou parceladas (`1x` a `48x`) por **Valor Total** ou **Valor da Parcela** sem perda de centavos.
+- Integrado o `PlanningService` às faturas reais dos cartões e compromissos vinculados sem dupla contagem na reserva ao receber o salário nem na previsão de 6 meses.
+- Registradas 2 novas métricas no `MetricRegistry`: `credit_card_statement_timeline` e `credit_card_limit_usage` (totalizando 16 métricas).
+- Adicionada aba `Cartões & Faturas` no workspace em página única com barra segmentada de limite, gráfico interativo de evolução de faturas estilo Nubank (clicável por mês, com linha de limite), seletor de modo Total/Parcela ao lançar compras e quitação/estorno de fatura vinculada à conta corrente.
+- Otimizado carregamento inicial da página única eliminando chamada duplicada de metadados, separando chunks de `echarts`/`gridstack` no Vite e preservando abas com `KeepAlive`.
+
+---
+
 ## [0.3.0] - 2026-12-17
 
 ### Workspace em Página Única e Planejamento Financeiro (Fase 6)

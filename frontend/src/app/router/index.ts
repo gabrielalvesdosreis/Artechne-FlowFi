@@ -18,6 +18,12 @@ export const router = createRouter({
       meta: { section: 'planning' },
     },
     {
+      path: '/cartoes',
+      name: 'cards',
+      component: SinglePageWorkspace,
+      meta: { section: 'cards' },
+    },
+    {
       path: '/lancamentos',
       name: 'transactions',
       component: SinglePageWorkspace,

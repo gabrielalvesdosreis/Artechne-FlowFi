@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { useWorkspaceStore } from '@/app/stores/workspaceStore'
+import { useCardsStore } from '@/modules/cards/cardsStore'
 import { useFinanceStore } from '@/modules/finance/stores/financeStore'
 import CommitmentsManager from '../components/CommitmentsManager.vue'
 import PlanningChartsPanel from '../components/PlanningChartsPanel.vue'
@@ -10,20 +11,34 @@ import { usePlanningStore } from '../planningStore'
 
 const planningStore = usePlanningStore()
 const financeStore = useFinanceStore()
+const cardsStore = useCardsStore()
 const workspaceStore = useWorkspaceStore()
 
 const billingMonth = ref(new Date().toISOString().slice(0, 7))
 
 async function refreshPlanning() {
-  await planningStore.refreshAll(billingMonth.value)
+  await Promise.all([
+    planningStore.refreshAll(billingMonth.value),
+    cardsStore.loadCards(false),
+  ])
   workspaceStore.notifyDataChanged()
 }
+
+watch(
+  () => workspaceStore.dataVersion,
+  () => {
+    void planningStore.refreshAll(billingMonth.value)
+  },
+)
 
 onMounted(async () => {
   if (!financeStore.accounts.length) {
     await financeStore.loadMetadata()
   }
-  await planningStore.refreshAll(billingMonth.value)
+  await Promise.all([
+    planningStore.refreshAll(billingMonth.value),
+    cardsStore.activeCards.length ? Promise.resolve() : cardsStore.loadCards(false),
+  ])
 })
 </script>
 

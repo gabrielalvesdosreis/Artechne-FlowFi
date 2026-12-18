@@ -220,14 +220,19 @@ function buildTimeSeriesOption(result: TimeSeriesResult, visual: VisualConfig): 
         seriesPaletteOverride[ds.name] ??
         ds.color ??
         EDITORIAL_PALETTE[idx % EDITORIAL_PALETTE.length]
+      const stackCards =
+        result.metric === 'credit_card_statement_timeline' &&
+        seriesType === 'bar' &&
+        result.series.length > 1
       return {
         name: ds.name,
         type: seriesType,
+        stack: stackCards ? 'cards' : undefined,
         smooth: seriesType === 'line',
         barMaxWidth: 28,
         itemStyle: {
           color,
-          borderRadius: seriesType === 'bar' ? [4, 4, 0, 0] : 0,
+          borderRadius: seriesType === 'bar' && !stackCards ? [4, 4, 0, 0] : 0,
         },
         areaStyle: isArea ? { opacity: 0.12, color } : undefined,
         data: ds.values_cents.map((c) => Number((c / 100).toFixed(2))),

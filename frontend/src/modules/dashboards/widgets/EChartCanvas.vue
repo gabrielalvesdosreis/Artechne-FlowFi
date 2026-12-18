@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { BarChart, LineChart, PieChart } from 'echarts/charts'
-import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components'
+import {
+  GridComponent,
+  LegendComponent,
+  MarkLineComponent,
+  TooltipComponent,
+} from 'echarts/components'
 import * as echarts from 'echarts/core'
 import type { ECharts, EChartsCoreOption } from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
@@ -13,6 +18,7 @@ echarts.use([
   GridComponent,
   TooltipComponent,
   LegendComponent,
+  MarkLineComponent,
   CanvasRenderer,
 ])
 
@@ -21,6 +27,9 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+const emit = defineEmits<{
+  pointClick: [{ dataIndex: number; name: string }]
+}>()
 
 const containerEl = ref<HTMLDivElement | null>(null)
 let chart: ECharts | null = null
@@ -35,6 +44,12 @@ function applyOption(opt: EChartsCoreOption) {
 onMounted(() => {
   if (!containerEl.value) return
   chart = echarts.init(containerEl.value)
+  chart.on('click', (params) => {
+    emit('pointClick', {
+      dataIndex: params.dataIndex ?? -1,
+      name: String(params.name ?? ''),
+    })
+  })
   applyOption(props.option)
 
   resizeObserver = new ResizeObserver(() => {

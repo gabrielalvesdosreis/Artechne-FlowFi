@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   Calculator,
+  CreditCard,
   DatabaseBackup,
   FolderTree,
   LayoutDashboard,
@@ -12,11 +13,13 @@ import { onMounted } from 'vue'
 import ArtechneLogo from '@/shared/components/ArtechneLogo.vue'
 import { formatCentsToBRL } from '@/shared/utils/money'
 import { useAuthStore } from '@/modules/auth/authStore'
+import { useCardsStore } from '@/modules/cards/cardsStore'
 import { useFinanceStore } from '@/modules/finance/stores/financeStore'
 import { usePlanningStore } from '@/modules/planning/planningStore'
 import { useWorkspaceStore, type WorkspaceSection } from '../stores/workspaceStore'
 
 const authStore = useAuthStore()
+const cardsStore = useCardsStore()
 const financeStore = useFinanceStore()
 const planningStore = usePlanningStore()
 const workspaceStore = useWorkspaceStore()
@@ -24,6 +27,7 @@ const workspaceStore = useWorkspaceStore()
 const sectionTabs: Array<{ id: WorkspaceSection; label: string; icon: typeof LayoutDashboard }> = [
   { id: 'overview', label: 'Visão Geral', icon: LayoutDashboard },
   { id: 'planning', label: 'Salário, Gastos & Previsão', icon: Calculator },
+  { id: 'cards', label: 'Cartões & Faturas', icon: CreditCard },
   { id: 'transactions', label: 'Lançamentos', icon: ReceiptText },
 ]
 
@@ -31,6 +35,7 @@ onMounted(async () => {
   await Promise.all([
     financeStore.accounts.length ? Promise.resolve() : financeStore.loadMetadata(),
     planningStore.refreshAll(),
+    cardsStore.loadCards(false),
   ])
 })
 </script>

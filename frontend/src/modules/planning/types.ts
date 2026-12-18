@@ -76,12 +76,15 @@ export interface MonthlyCommitment {
   expense_nature: ExpenseNature
   account_id: number | null
   account_name: string | null
+  credit_card_id: number | null
+  credit_card_name: string | null
   card_label: string | null
   color: string
   is_active: boolean
   notes: string | null
   settled_current_month: boolean
   current_month_tx_id: number | null
+  current_month_card_entry_id: number | null
   created_at: string
   updated_at: string
 }
@@ -94,6 +97,7 @@ export interface MonthlyCommitmentPayload {
   payment_method: CommitmentPaymentMethod
   expense_nature: ExpenseNature
   account_id: number | null
+  credit_card_id?: number | null
   card_label: string | null
   color: string
   is_active: boolean

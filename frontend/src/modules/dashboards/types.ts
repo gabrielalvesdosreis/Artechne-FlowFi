@@ -13,6 +13,8 @@ export type MetricId =
   | 'salary_allocation_breakdown'
   | 'commitments_by_group'
   | 'investment_forecast_series'
+  | 'credit_card_statement_timeline'
+  | 'credit_card_limit_usage'
 
 export type ValueUnit = 'currency' | 'percent'
 
@@ -35,6 +37,7 @@ export interface AnalyticsFilter {
   date_to: string | null
   account_ids: number[]
   category_ids: number[]
+  credit_card_ids: number[]
   include_pending: boolean
   group_by: GroupByGranularity
   limit: number
@@ -185,6 +188,7 @@ export function createDefaultFilter(overrides: Partial<AnalyticsFilter> = {}): A
     date_to: null,
     account_ids: [],
     category_ids: [],
+    credit_card_ids: [],
     include_pending: false,
     group_by: 'month',
     limit: 8,

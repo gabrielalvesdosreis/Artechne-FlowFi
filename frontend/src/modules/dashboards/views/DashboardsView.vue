@@ -63,10 +63,11 @@ async function loadInitial() {
   loading.value = true
   errorMessage.value = null
   try {
+    const needsMetadata = financeStore.accounts.length === 0 && !financeStore.loadingMetadata
     const [dashList, metricList] = await Promise.all([
       dashboardsApi.list(),
       analyticsApi.listMetrics(),
-      financeStore.loadMetadata(),
+      needsMetadata ? financeStore.loadMetadata() : Promise.resolve(),
     ])
     dashboards.value = dashList
     metrics.value = metricList
@@ -442,6 +443,32 @@ onMounted(() => {
         @remove-widget="handleRemoveWidget"
       />
     </template>
+
+    <EmptyState
+      v-else-if="!errorMessage"
+      title="Nenhum painel disponível"
+      description="Crie um novo painel ou recarregue a lista para montar seus indicadores."
+    >
+      <template #action>
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            class="inline-flex items-center gap-2 rounded-lg bg-[#1C3294] px-4 py-2 text-sm font-semibold text-white hover:bg-[#142573]"
+            @click="openNewDashboardModal"
+          >
+            <Plus class="h-4 w-4" :stroke-width="2" />
+            Criar painel
+          </button>
+          <button
+            type="button"
+            class="rounded-lg border border-[#DFE3EA] bg-white px-4 py-2 text-sm font-medium text-[#596070] hover:bg-[#ECEDF1]"
+            @click="loadInitial"
+          >
+            Recarregar
+          </button>
+        </div>
+      </template>
+    </EmptyState>
 
     <WidgetEditorModal
       v-if="activeDashboard"

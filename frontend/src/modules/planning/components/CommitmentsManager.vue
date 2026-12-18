@@ -6,6 +6,7 @@ import ColorPalettePicker from '@/shared/components/ColorPalettePicker.vue'
 import EmptyState from '@/shared/components/EmptyState.vue'
 import { ApiError } from '@/shared/api/client'
 import { centsToInputValue, formatCentsToBRL, parseBRLInputToCents } from '@/shared/utils/money'
+import { useCardsStore } from '@/modules/cards/cardsStore'
 import { useFinanceStore } from '@/modules/finance/stores/financeStore'
 import { planningApi } from '../api'
 import type { CommitmentPaymentMethod, ExpenseNature, MonthlyCommitment } from '../types'
@@ -22,6 +23,7 @@ const emit = defineEmits<{
 }>()
 
 const financeStore = useFinanceStore()
+const cardsStore = useCardsStore()
 
 const modalOpen = ref(false)
 const editing = ref<MonthlyCommitment | null>(null)
@@ -36,6 +38,7 @@ const paymentMethod = ref<CommitmentPaymentMethod>('boleto_debit')
 const expenseNature = ref<ExpenseNature>('fixed')
 const categoryId = ref<number | ''>('')
 const accountId = ref<number | ''>('')
+const creditCardId = ref<number | ''>('')
 const cardLabel = ref('')
 const color = ref('#0284C7')
 const isActive = ref(true)
@@ -51,6 +54,7 @@ function openCreateModal() {
   expenseNature.value = 'fixed'
   categoryId.value = ''
   accountId.value = financeStore.activeAccounts[0]?.id ?? ''
+  creditCardId.value = ''
   cardLabel.value = ''
   color.value = '#0284C7'
   isActive.value = true
@@ -67,6 +71,7 @@ function openEditModal(item: MonthlyCommitment) {
   expenseNature.value = item.expense_nature
   categoryId.value = item.category_id ?? ''
   accountId.value = item.account_id ?? ''
+  creditCardId.value = item.credit_card_id ?? ''
   cardLabel.value = item.card_label ?? ''
   color.value = item.color
   isActive.value = item.is_active
@@ -76,8 +81,20 @@ function openEditModal(item: MonthlyCommitment) {
 
 function onPaymentMethodChange(method: CommitmentPaymentMethod) {
   paymentMethod.value = method
+  if (method !== 'credit_card') {
+    creditCardId.value = ''
+  }
   if (!editing.value) {
     color.value = method === 'credit_card' ? '#820AD1' : '#0284C7'
+  }
+}
+
+function onCardSelectChange(selectedValue: string) {
+  creditCardId.value = selectedValue ? Number(selectedValue) : ''
+  const selected = cardsStore.activeCards.find((c) => c.id === Number(selectedValue))
+  if (selected) {
+    if (!cardLabel.value.trim()) cardLabel.value = selected.name
+    if (!editing.value) color.value = selected.color
   }
 }
 
@@ -99,6 +116,10 @@ async function handleSave() {
       payment_method: paymentMethod.value,
       expense_nature: expenseNature.value,
       account_id: accountId.value ? Number(accountId.value) : null,
+      credit_card_id:
+        paymentMethod.value === 'credit_card' && creditCardId.value
+          ? Number(creditCardId.value)
+          : null,
       card_label: paymentMethod.value === 'credit_card' ? cardLabel.value.trim() || null : null,
       color: color.value,
       is_active: isActive.value,
@@ -214,8 +235,15 @@ async function handleDelete(item: MonthlyCommitment) {
                 />
                 <div class="min-w-0">
                   <p class="truncate font-semibold text-[#12151C]">{{ item.description }}</p>
-                  <p v-if="item.card_label || item.category_name" class="text-[11px] text-[#596070]">
-                    {{ [item.card_label, item.category_name].filter(Boolean).join(' · ') }}
+                  <p
+                    v-if="item.credit_card_name || item.card_label || item.category_name"
+                    class="text-[11px] text-[#596070]"
+                  >
+                    {{
+                      [item.credit_card_name ?? item.card_label, item.category_name]
+                        .filter(Boolean)
+                        .join(' · ')
+                    }}
                   </p>
                 </div>
               </div>
@@ -360,9 +388,24 @@ async function handleDelete(item: MonthlyCommitment) {
         </div>
 
         <div class="grid gap-3 sm:grid-cols-2">
+          <div v-if="paymentMethod === 'credit_card' && cardsStore.activeCards.length > 0">
+            <label class="mb-1 block text-xs font-semibold text-[#596070]">
+              Cartão vinculado (opcional)
+            </label>
+            <select
+              :value="creditCardId"
+              class="w-full rounded-lg border border-[#DFE3EA] bg-[#FAFBFD] px-3 py-2 text-sm text-[#12151C]"
+              @change="onCardSelectChange(($event.target as HTMLSelectElement).value)"
+            >
+              <option value="">Somente previsão sem cartão vinculado</option>
+              <option v-for="card in cardsStore.activeCards" :key="card.id" :value="card.id">
+                {{ card.name }}
+              </option>
+            </select>
+          </div>
           <div v-if="paymentMethod === 'credit_card'">
             <label class="mb-1 block text-xs font-semibold text-[#596070]">
-              Nome do cartão (opcional)
+              Rótulo do cartão (opcional)
             </label>
             <input
               v-model="cardLabel"

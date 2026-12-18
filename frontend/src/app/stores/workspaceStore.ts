@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 
-export type WorkspaceSection = 'overview' | 'planning' | 'transactions'
+export type WorkspaceSection = 'overview' | 'planning' | 'cards' | 'transactions'
 export type WorkspaceDrawer = 'accounts' | 'categories' | 'backups' | null
 
 export const useWorkspaceStore = defineStore('workspace', () => {
