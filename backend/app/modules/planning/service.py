@@ -11,6 +11,9 @@ from sqlalchemy.orm import Session
 from app.core.exceptions import ConflictError, ValidationError
 from app.modules.accounts.models import Account
 from app.modules.accounts.service import AccountService
+from app.modules.cards.models import CardEntry, CardStatementPayment, CreditCard
+from app.modules.cards.schemas import CardEntryCreate
+from app.modules.cards.service import CardService
 from app.modules.categories.models import Category
 from app.modules.planning.models import ExternalRevenue, MonthlyCommitment, SalaryProfile
 from app.modules.planning.schemas import (
@@ -101,6 +104,14 @@ class PlanningService:
                 f"A categoria selecionada deve ser do tipo '{expected_kind}'."
             )
         return cat
+
+    def _validate_credit_card(self, card_id: int | None) -> CreditCard | None:
+        if card_id is None:
+            return None
+        card = get_or_404(self.db, CreditCard, card_id, "Cartão de crédito não encontrado.")
+        if card.is_archived:
+            raise ValidationError("Cartão arquivado não pode ser vinculado ao planejamento.")
+        return card
 
     def _hydrate_salary(
         self, salary: SalaryProfile, ref_year: int | None = None, ref_month: int | None = None
@@ -363,6 +374,7 @@ class PlanningService:
             return []
         acc_ids = {r.account_id for r in rows if r.account_id is not None}
         cat_ids = {r.category_id for r in rows if r.category_id is not None}
+        card_ids = {r.credit_card_id for r in rows if r.credit_card_id is not None}
         row_ids = [r.id for r in rows]
 
         accounts = (
@@ -378,13 +390,31 @@ class PlanningService:
             if cat_ids
             else {}
         )
-        settled_rows = self.db.execute(
+        cards = (
+            {
+                cc.id: cc.name
+                for cc in self.db.scalars(select(CreditCard).where(CreditCard.id.in_(card_ids)))
+            }
+            if card_ids
+            else {}
+        )
+        settled_tx_rows = self.db.execute(
             select(Transaction.commitment_id, Transaction.id).where(
                 Transaction.commitment_id.in_(row_ids),
                 Transaction.billing_month == billing_month,
             )
         ).all()
-        settled_map = {int(cid): int(tx_id) for cid, tx_id in settled_rows if cid is not None}
+        settled_tx_map = {int(cid): int(tx_id) for cid, tx_id in settled_tx_rows if cid is not None}
+
+        settled_card_rows = self.db.execute(
+            select(CardEntry.commitment_id, CardEntry.id).where(
+                CardEntry.commitment_id.in_(row_ids),
+                CardEntry.statement_month == billing_month,
+            )
+        ).all()
+        settled_card_map = {
+            int(cid): int(entry_id) for cid, entry_id in settled_card_rows if cid is not None
+        }
 
         return [
             MonthlyCommitmentRead(
@@ -398,12 +428,15 @@ class PlanningService:
                 expense_nature=r.expense_nature,  # type: ignore[arg-type]
                 account_id=r.account_id,
                 account_name=accounts.get(r.account_id) if r.account_id else None,
+                credit_card_id=r.credit_card_id,
+                credit_card_name=cards.get(r.credit_card_id) if r.credit_card_id else None,
                 card_label=r.card_label,
                 color=r.color,
                 is_active=r.is_active,
                 notes=r.notes,
-                settled_current_month=r.id in settled_map,
-                current_month_tx_id=settled_map.get(r.id),
+                settled_current_month=(r.id in settled_tx_map) or (r.id in settled_card_map),
+                current_month_tx_id=settled_tx_map.get(r.id),
+                current_month_card_entry_id=settled_card_map.get(r.id),
                 created_at=r.created_at,
                 updated_at=r.updated_at,
             )
@@ -427,7 +460,15 @@ class PlanningService:
         """Cria um gasto mensal (conta fixa, variável ou previsão de cartão)."""
         if payload.account_id is not None:
             self._validate_account(payload.account_id)
+        linked_card = (
+            self._validate_credit_card(payload.credit_card_id)
+            if payload.payment_method == "credit_card"
+            else None
+        )
         self._validate_category(payload.category_id, "expense")
+        card_label = payload.card_label.strip() if payload.card_label else None
+        if linked_card and not card_label:
+            card_label = linked_card.name
         row = MonthlyCommitment(
             description=payload.description,
             category_id=payload.category_id,
@@ -436,7 +477,8 @@ class PlanningService:
             payment_method=payload.payment_method,
             expense_nature=payload.expense_nature,
             account_id=payload.account_id,
-            card_label=payload.card_label.strip() if payload.card_label else None,
+            credit_card_id=linked_card.id if linked_card else None,
+            card_label=card_label,
             color=payload.color,
             is_active=payload.is_active,
             notes=payload.notes,
@@ -455,6 +497,12 @@ class PlanningService:
         data = payload.model_dump(exclude_unset=True)
         if data.get("account_id") is not None:
             self._validate_account(int(data["account_id"]))
+        if data.get("credit_card_id") is not None:
+            card = self._validate_credit_card(int(data["credit_card_id"]))
+            if card and "card_label" not in data and not row.card_label:
+                data["card_label"] = card.name
+        if data.get("payment_method") == "boleto_debit":
+            data["credit_card_id"] = None
         if "category_id" in data:
             self._validate_category(data["category_id"], "expense")
         for field, value in data.items():
@@ -469,18 +517,50 @@ class PlanningService:
     def settle_commitment(
         self, commitment_id: int, payload: SettleCommitmentRequest
     ) -> MonthlyCommitmentRead:
-        """Efetiva o pagamento do gasto mensal no mês sem duplicar na mesma competência."""
+        """Efetiva o pagamento do gasto mensal (conta ou fatura do cartão) sem duplicar no mês."""
         row = get_or_404(self.db, MonthlyCommitment, commitment_id, "Gasto mensal não encontrado.")
         _, _, month_str = _parse_billing_month(payload.billing_month)
 
-        already = self.db.scalars(
+        already_tx = self.db.scalars(
             select(Transaction.id).where(
                 Transaction.commitment_id == row.id,
                 Transaction.billing_month == month_str,
             )
         ).first()
-        if already is not None:
+        already_card = self.db.scalars(
+            select(CardEntry.id).where(
+                CardEntry.commitment_id == row.id,
+                CardEntry.statement_month == month_str,
+            )
+        ).first()
+        if already_tx is not None or already_card is not None:
             raise ConflictError(f"Este gasto já foi efetivado na competência {month_str}.")
+
+        occurred = payload.occurred_on or date.today()
+        amount = payload.amount_cents or row.amount_cents
+        target_card_id = (
+            payload.credit_card_id or row.credit_card_id
+            if row.payment_method == "credit_card" and payload.account_id is None
+            else payload.credit_card_id
+        )
+
+        if target_card_id is not None:
+            self._validate_credit_card(target_card_id)
+            CardService(self.db).create_entry(
+                target_card_id,
+                CardEntryCreate(
+                    description=row.description,
+                    category_id=row.category_id,
+                    amount_mode="total",
+                    amount_cents=amount,
+                    installment_total=1,
+                    purchased_on=occurred,
+                    statement_month=month_str,
+                    commitment_id=row.id,
+                    notes=row.notes,
+                ),
+            )
+            return self._hydrate_commitments([row], month_str)[0]
 
         account_id = payload.account_id or row.account_id
         if account_id is None:
@@ -492,8 +572,6 @@ class PlanningService:
             )
         self._validate_account(account_id)
 
-        occurred = payload.occurred_on or date.today()
-        amount = payload.amount_cents or row.amount_cents
         tx = Transaction(
             account_id=account_id,
             category_id=row.category_id,
@@ -549,6 +627,46 @@ class PlanningService:
 
         commitments = self.list_commitments(include_inactive=False, billing_month=month_str)
         revenues = list(self.db.scalars(select(ExternalRevenue)).all())
+        active_cards = list(
+            self.db.scalars(
+                select(CreditCard)
+                .where(CreditCard.is_archived.is_(False))
+                .order_by(CreditCard.name.asc())
+            ).all()
+        )
+        active_card_ids = {c.id for c in active_cards}
+        card_entries = (
+            list(
+                self.db.scalars(
+                    select(CardEntry).where(CardEntry.credit_card_id.in_(active_card_ids))
+                ).all()
+            )
+            if active_card_ids
+            else []
+        )
+        card_payments = (
+            list(
+                self.db.scalars(
+                    select(CardStatementPayment).where(
+                        CardStatementPayment.credit_card_id.in_(active_card_ids)
+                    )
+                ).all()
+            )
+            if active_card_ids
+            else []
+        )
+        paid_map = {(p.credit_card_id, p.statement_month): p.amount_cents for p in card_payments}
+        entries_sum_by_card_month: dict[tuple[int, str], int] = {}
+        settled_commitments_by_month: dict[str, set[int]] = {}
+        for entry in card_entries:
+            key = (entry.credit_card_id, entry.statement_month)
+            entries_sum_by_card_month[key] = (
+                entries_sum_by_card_month.get(key, 0) + entry.installment_amount_cents
+            )
+            if entry.commitment_id is not None:
+                settled_commitments_by_month.setdefault(entry.statement_month, set()).add(
+                    entry.commitment_id
+                )
 
         month_start = date(year, month, 1)
         month_end = date(year, month, calendar.monthrange(year, month)[1])
@@ -569,6 +687,10 @@ class PlanningService:
         slices: list[AllocationSlice] = []
 
         for item in commitments:
+            # Compromissos efetivados diretamente na fatura já compõem a fatura real do cartão.
+            if item.current_month_card_entry_id is not None:
+                continue
+
             if item.payment_method == "credit_card":
                 group = "credit_card"
                 credit_card_total += item.amount_cents
@@ -594,6 +716,35 @@ class PlanningService:
                     settled_in_month=item.settled_current_month,
                 )
             )
+
+        # Soma faturas reais dos cartões no ciclo atual sem duplicar compromissos efetivados.
+        for card in active_cards:
+            key = (card.id, month_str)
+            paid_cents = paid_map.get(key, 0)
+            entry_cents = entries_sum_by_card_month.get(key, 0)
+            if paid_cents > 0:
+                credit_card_total += paid_cents
+                slices.append(
+                    AllocationSlice(
+                        label=f"Fatura {card.name} (Paga)",
+                        group="credit_card",
+                        amount_cents=paid_cents,
+                        color=card.color,
+                        settled_in_month=True,
+                    )
+                )
+            elif entry_cents > 0:
+                credit_card_total += entry_cents
+                credit_card_remaining += entry_cents
+                slices.append(
+                    AllocationSlice(
+                        label=f"Fatura {card.name}",
+                        group="credit_card",
+                        amount_cents=entry_cents,
+                        color=card.color,
+                        settled_in_month=False,
+                    )
+                )
 
         total_commitments = boleto_fixed_total + credit_card_total + variable_total
         total_remaining = boleto_fixed_remaining + credit_card_remaining + variable_remaining
@@ -626,32 +777,51 @@ class PlanningService:
 
         recommended_hold = total_remaining + safety_buffer_cents
 
+        unlinked_card_commitments = [
+            c for c in commitments if c.payment_method == "credit_card"
+        ]
         forecast_points: list[MonthlyForecastPoint] = []
         cumulative_inv = 0
         for offset in range(max(1, min(forecast_months, 12))):
             fy, fm = _add_months(year, month, offset)
+            fm_str = f"{fy:04d}-{fm:02d}"
             f_start = date(fy, fm, 1)
             f_end = date(fy, fm, calendar.monthrange(fy, fm)[1])
             f_ext = sum(
                 r.amount_cents for r in revenues if f_start <= r.expected_on <= f_end
             )
             f_inflow = expected_salary_cents + f_ext
+
+            if offset == 0:
+                f_card_cents = credit_card_total
+            else:
+                settled_in_fm = settled_commitments_by_month.get(fm_str, set())
+                planned_card_cents = sum(
+                    c.amount_cents for c in unlinked_card_commitments if c.id not in settled_in_fm
+                )
+                real_card_cents = sum(
+                    paid_map.get((c.id, fm_str), entries_sum_by_card_month.get((c.id, fm_str), 0))
+                    for c in active_cards
+                )
+                f_card_cents = planned_card_cents + real_card_cents
+
+            f_total_expenses = boleto_fixed_total + f_card_cents + variable_total
             f_inv = self._compute_recommended_investment(
                 salary,
                 f_inflow,
-                total_commitments,
+                f_total_expenses,
                 safety_buffer_cents,
             )
             cumulative_inv += f_inv
             forecast_points.append(
                 MonthlyForecastPoint(
-                    month=f"{fy:04d}-{fm:02d}",
+                    month=fm_str,
                     salary_cents=expected_salary_cents,
                     external_revenues_cents=f_ext,
                     boleto_fixed_cents=boleto_fixed_total,
-                    credit_card_cents=credit_card_total,
+                    credit_card_cents=f_card_cents,
                     variable_cents=variable_total,
-                    total_expenses_cents=total_commitments,
+                    total_expenses_cents=f_total_expenses,
                     recommended_investment_cents=f_inv,
                     cumulative_investment_cents=cumulative_inv,
                 )

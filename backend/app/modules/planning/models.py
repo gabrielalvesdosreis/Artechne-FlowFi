@@ -122,6 +122,12 @@ class MonthlyCommitment(TimestampMixin, Base):
         ForeignKey("accounts.id", ondelete="RESTRICT"),
         nullable=True,
     )
+    credit_card_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("credit_cards.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     card_label: Mapped[str | None] = mapped_column(String(80), nullable=True)
     color: Mapped[str] = mapped_column(String(7), nullable=False, default="#1C3294")
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)

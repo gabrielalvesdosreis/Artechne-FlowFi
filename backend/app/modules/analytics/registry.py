@@ -617,6 +617,76 @@ def _execute_investment_forecast_series(
     )
 
 
+def _execute_credit_card_statement_timeline(
+    db: Session, filters: AnalyticsFilter
+) -> TimeSeriesResult:
+    from app.modules.cards.service import CardService, add_months_ym, format_ym
+
+    service = CardService(db)
+    cards = service.list_cards(include_archived=False)
+    if filters.credit_card_ids:
+        selected = set(filters.credit_card_ids)
+        cards = [c for c in cards if c.id in selected]
+
+    if not cards:
+        return TimeSeriesResult(
+            metric="credit_card_statement_timeline",
+            labels=[],
+            series=[],
+        )
+
+    today = date.today()
+    labels = [
+        format_ym(*add_months_ym(today.year, today.month, offset))
+        for offset in range(-2, 10)
+    ]
+    series: list[SeriesDataset] = []
+    for card in cards:
+        overview = service.get_statements_overview(card.id, months_past=3, months_future=11)
+        by_month = {cycle.statement_month: cycle.total_cents for cycle in overview.cycles}
+        series.append(
+            SeriesDataset(
+                name=card.name,
+                color=card.color,
+                values_cents=[by_month.get(ym, 0) for ym in labels],
+            )
+        )
+
+    has_values = any(v > 0 for ds in series for v in ds.values_cents)
+    return TimeSeriesResult(
+        metric="credit_card_statement_timeline",
+        labels=labels if has_values else [],
+        series=series if has_values else [],
+    )
+
+
+def _execute_credit_card_limit_usage(
+    db: Session, filters: AnalyticsFilter
+) -> BreakdownResult:
+    from app.modules.cards.service import CardService
+
+    cards = CardService(db).list_cards(include_archived=False)
+    if filters.credit_card_ids:
+        selected = set(filters.credit_card_ids)
+        cards = [c for c in cards if c.id in selected]
+
+    items = [
+        BreakdownItem(
+            key=str(c.id),
+            label=c.name,
+            value_cents=c.used_limit_cents,
+            color=c.color,
+        )
+        for c in cards
+        if c.used_limit_cents > 0
+    ]
+    return BreakdownResult(
+        metric="credit_card_limit_usage",
+        total_cents=sum(item.value_cents for item in items),
+        items=items,
+    )
+
+
 class MetricRegistry:
     """Catálogo central de estratégias analíticas registradas por MetricId."""
 
@@ -793,6 +863,26 @@ def build_default_metric_registry() -> MetricRegistry:
             supported_chart_types=["bar", "line", "area"],
         ),
         _execute_investment_forecast_series,
+    )
+    registry.register(
+        MetricMetadata(
+            id="credit_card_statement_timeline",
+            label="Faturas de Cartão por Ciclo (Nubank)",
+            description="Linha do tempo de faturas passadas, aberta atual e parcelas futuras.",
+            result_kind="time_series",
+            supported_chart_types=["bar", "line", "area"],
+        ),
+        _execute_credit_card_statement_timeline,
+    )
+    registry.register(
+        MetricMetadata(
+            id="credit_card_limit_usage",
+            label="Limite Utilizado por Cartão",
+            description="Participação de cada cartão no limite comprometido (fatura + parcelas).",
+            result_kind="breakdown",
+            supported_chart_types=["donut", "pie", "bar"],
+        ),
+        _execute_credit_card_limit_usage,
     )
     return registry
 

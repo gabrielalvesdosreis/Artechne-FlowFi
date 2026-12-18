@@ -115,7 +115,7 @@ def test_analytics_metrics_exclude_transfers_from_cashflow_and_preserve_balances
     ids = _seed_analytics_dataset(client)
 
     metrics = client.get("/api/analytics/metrics").json()
-    assert len(metrics) == 14
+    assert len(metrics) == 16
 
     # Saldo total efetivado = 100k + 50k + 300k + 200k - 45k (transferência anula) = 605k
     bal_resp = client.post(

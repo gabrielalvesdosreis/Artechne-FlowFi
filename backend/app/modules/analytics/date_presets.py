@@ -91,6 +91,7 @@ def compose_effective_filters(
         ),
         account_ids=widget_filters.account_ids or global_filters.account_ids,
         category_ids=widget_filters.category_ids or global_filters.category_ids,
+        credit_card_ids=widget_filters.credit_card_ids or global_filters.credit_card_ids,
         include_pending=widget_filters.include_pending or global_filters.include_pending,
         group_by=widget_filters.group_by,
         limit=widget_filters.limit,

@@ -139,6 +139,7 @@ class MonthlyCommitmentCreate(BaseModel):
     payment_method: CommitmentPaymentMethod = "boleto_debit"
     expense_nature: ExpenseNature = "fixed"
     account_id: int | None = None
+    credit_card_id: int | None = None
     card_label: str | None = Field(default=None, max_length=80)
     color: HexColor = "#1C3294"
     is_active: bool = True
@@ -155,6 +156,7 @@ class MonthlyCommitmentUpdate(BaseModel):
     payment_method: CommitmentPaymentMethod | None = None
     expense_nature: ExpenseNature | None = None
     account_id: int | None = None
+    credit_card_id: int | None = None
     card_label: str | None = Field(default=None, max_length=80)
     color: HexColor | None = None
     is_active: bool | None = None
@@ -167,6 +169,7 @@ class SettleCommitmentRequest(BaseModel):
     billing_month: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}$")
     occurred_on: date | None = None
     account_id: int | None = None
+    credit_card_id: int | None = None
     amount_cents: int | None = Field(default=None, gt=0)
 
 
@@ -185,12 +188,15 @@ class MonthlyCommitmentRead(BaseModel):
     expense_nature: ExpenseNature
     account_id: int | None
     account_name: str | None = None
+    credit_card_id: int | None = None
+    credit_card_name: str | None = None
     card_label: str | None
     color: str
     is_active: bool
     notes: str | None
     settled_current_month: bool = False
     current_month_tx_id: int | None = None
+    current_month_card_entry_id: int | None = None
     created_at: datetime
     updated_at: datetime
 

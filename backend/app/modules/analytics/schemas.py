@@ -20,6 +20,8 @@ MetricId = Literal[
     "salary_allocation_breakdown",
     "commitments_by_group",
     "investment_forecast_series",
+    "credit_card_statement_timeline",
+    "credit_card_limit_usage",
 ]
 GroupByGranularity = Literal["day", "month"]
 DatePreset = Literal[
@@ -42,6 +44,7 @@ class AnalyticsFilter(BaseModel):
     date_to: date | None = None
     account_ids: list[int] = Field(default_factory=list)
     category_ids: list[int] = Field(default_factory=list)
+    credit_card_ids: list[int] = Field(default_factory=list)
     include_pending: bool = False
     group_by: GroupByGranularity = "month"
     limit: int = Field(default=8, ge=1, le=50)
