@@ -81,7 +81,7 @@ class ExternalRevenueCreate(BaseModel):
     received_on: date | None = None
     status: ExternalRevenueStatus = "expected"
     account_id: int
-    category_id: int | None = None
+    category_id: int
     notes: str | None = Field(default=None, max_length=2000)
 
 
@@ -133,7 +133,7 @@ class MonthlyCommitmentCreate(BaseModel):
     """Payload de criação de gasto mensal / conta recorrente."""
 
     description: NonEmptyStr = Field(max_length=255)
-    category_id: int | None = None
+    category_id: int
     amount_cents: int = Field(gt=0)
     due_day: int = Field(ge=1, le=31)
     payment_method: CommitmentPaymentMethod = "boleto_debit"

@@ -61,6 +61,7 @@ def test_cards_installments_statement_payment_and_planning_integration(client: T
         "/api/cards",
         json={
             "name": "Caixa",
+            "ownership_type": "pj",
             "color": "#005CA9",
             "limit_cents": 300_000,
             "closing_day": 10,
@@ -70,6 +71,8 @@ def test_cards_installments_statement_payment_and_planning_integration(client: T
     )
     assert caixa.status_code == 201
     cx = caixa.json()
+    assert cx["ownership_type"] == "pj"
+    assert nb["ownership_type"] == "pf"
 
     current_ym = nb["current_statement_month"]
 
@@ -135,6 +138,7 @@ def test_cards_installments_statement_payment_and_planning_integration(client: T
         "/api/planning/commitments",
         json={
             "description": "Seguro Notebook",
+            "category_id": cat["id"],
             "amount_cents": 5_000,
             "due_day": 10,
             "payment_method": "credit_card",
@@ -179,11 +183,25 @@ def test_cards_installments_statement_payment_and_planning_integration(client: T
     ov3 = client.get(f"/api/planning/overview?billing_month={current_ym}").json()
     assert ov3["credit_card_remaining_cents"] == 0
 
-    # Não permite incluir despesa em fatura já paga
+    # Não permite incluir despesa em fatura já paga nem compra sem categoria
+    missing_cat_entry = client.post(
+        f"/api/cards/{nb['id']}/entries",
+        json={
+            "description": "Sem categoria",
+            "amount_mode": "total",
+            "amount_cents": 2_000,
+            "installment_total": 1,
+            "purchased_on": date.today().isoformat(),
+            "statement_month": current_ym,
+        },
+    )
+    assert missing_cat_entry.status_code == 422
+
     blocked = client.post(
         f"/api/cards/{nb['id']}/entries",
         json={
             "description": "Item tardio",
+            "category_id": cat["id"],
             "amount_mode": "total",
             "amount_cents": 2_000,
             "installment_total": 1,
@@ -198,6 +216,7 @@ def test_cards_installments_statement_payment_and_planning_integration(client: T
         f"/api/cards/{cx['id']}/entries",
         json={
             "description": "Mercado Caixa",
+            "category_id": cat["id"],
             "amount_mode": "total",
             "amount_cents": 12_000,
             "installment_total": 1,

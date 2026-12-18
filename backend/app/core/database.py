@@ -57,14 +57,31 @@ def configure_sqlite_pragmas(dbapi_connection: Any, _connection_record: Any) -> 
         cursor.close()
 
 
-def build_sqlite_engine(database_path: Path) -> Engine:
+def configure_sqlite_migration_pragmas(dbapi_connection: Any, _connection_record: Any) -> None:
+    """Configura SQLite para DDL em lote do Alembic (batch_alter_table em tabelas referenciadas)."""
+    cursor = dbapi_connection.cursor()
+    try:
+        cursor.execute("PRAGMA foreign_keys = OFF;")
+        cursor.execute("PRAGMA journal_mode = WAL;")
+        cursor.execute("PRAGMA synchronous = NORMAL;")
+        cursor.execute("PRAGMA busy_timeout = 5000;")
+    finally:
+        cursor.close()
+
+
+def build_sqlite_engine(database_path: Path, *, enforce_foreign_keys: bool = True) -> Engine:
     """Cria uma engine SQLAlchemy configurada para SQLite local em WAL mode."""
     database_path.parent.mkdir(parents=True, exist_ok=True)
     engine = create_engine(
         f"sqlite:///{database_path.resolve().as_posix()}",
         connect_args={"check_same_thread": False},
     )
-    event.listen(engine, "connect", configure_sqlite_pragmas)
+    listener = (
+        configure_sqlite_pragmas
+        if enforce_foreign_keys
+        else configure_sqlite_migration_pragmas
+    )
+    event.listen(engine, "connect", listener)
     return engine
 
 

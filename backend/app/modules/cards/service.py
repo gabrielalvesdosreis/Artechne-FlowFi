@@ -6,7 +6,7 @@ import calendar
 import uuid
 from datetime import date
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import ConflictError, ValidationError
@@ -22,6 +22,7 @@ from app.modules.cards.schemas import (
     CreditCardRead,
     CreditCardUpdate,
     DeleteEntryScope,
+    OwnershipType,
     PayCardStatementRequest,
     StatementStatus,
 )
@@ -29,7 +30,7 @@ from app.modules.categories.models import Category
 from app.modules.transactions.models import Transaction
 from app.modules.transactions.schemas import TransactionCreate
 from app.modules.transactions.service import TransactionService
-from app.shared.db_helpers import get_or_404
+from app.shared.db_helpers import ensure_system_category, get_or_404
 
 
 def add_months_ym(year: int, month: int, delta: int) -> tuple[int, int]:
@@ -114,8 +115,12 @@ class CardService:
             raise ValidationError("Conta arquivada não pode ser vinculada ao cartão.")
         return acc
 
-    def _validate_expense_category(self, category_id: int | None) -> Category | None:
+    def _validate_expense_category(
+        self, category_id: int | None, *, required: bool = False
+    ) -> Category | None:
         if category_id is None:
+            if required:
+                raise ValidationError("Selecione uma categoria de despesa para o lançamento.")
             return None
         cat = get_or_404(self.db, Category, category_id, "Categoria não encontrada.")
         if cat.is_archived:
@@ -127,67 +132,131 @@ class CardService:
     def _get_card(self, card_id: int) -> CreditCard:
         return get_or_404(self.db, CreditCard, card_id, "Cartão de crédito não encontrado.")
 
-    def _build_card_read(self, card: CreditCard, ref_today: date | None = None) -> CreditCardRead:
-        today = ref_today or date.today()
-        current_ym = resolve_statement_month(today, card.closing_day, card.due_day)
-        acc = self.db.get(Account, card.default_account_id) if card.default_account_id else None
+    def _build_card_reads(
+        self, cards: list[CreditCard], ref_today: date | None = None
+    ) -> list[CreditCardRead]:
+        if not cards:
+            return []
 
-        entries = list(
-            self.db.scalars(select(CardEntry).where(CardEntry.credit_card_id == card.id)).all()
+        today = ref_today or date.today()
+        card_ids = [c.id for c in cards]
+        acc_ids = {c.default_account_id for c in cards if c.default_account_id is not None}
+
+        acc_names = (
+            {
+                a.id: a.name
+                for a in self.db.scalars(select(Account).where(Account.id.in_(acc_ids))).all()
+            }
+            if acc_ids
+            else {}
         )
-        paid_months = set(
+        all_entries = list(
+            self.db.scalars(select(CardEntry).where(CardEntry.credit_card_id.in_(card_ids))).all()
+        )
+        all_payments = list(
             self.db.scalars(
-                select(CardStatementPayment.statement_month).where(
-                    CardStatementPayment.credit_card_id == card.id
-                )
+                select(CardStatementPayment).where(CardStatementPayment.credit_card_id.in_(card_ids))
             ).all()
         )
 
-        current_total = 0
-        current_unpaid = 0
-        closed_unpaid = 0
-        future_unpaid = 0
-        for entry in entries:
-            if entry.statement_month == current_ym:
-                current_total += entry.installment_amount_cents
-            if entry.statement_month in paid_months:
-                continue
-            if entry.statement_month < current_ym:
-                closed_unpaid += entry.installment_amount_cents
-            elif entry.statement_month == current_ym:
-                current_unpaid += entry.installment_amount_cents
-            else:
-                future_unpaid += entry.installment_amount_cents
+        entries_by_card: dict[int, list[CardEntry]] = {}
+        for entry in all_entries:
+            entries_by_card.setdefault(entry.credit_card_id, []).append(entry)
 
-        used_limit = closed_unpaid + current_unpaid + future_unpaid
-        return CreditCardRead(
-            id=card.id,
-            name=card.name,
-            color=card.color,
-            limit_cents=card.limit_cents,
-            closing_day=card.closing_day,
-            due_day=card.due_day,
-            default_account_id=card.default_account_id,
-            default_account_name=acc.name if acc else None,
-            is_archived=card.is_archived,
-            notes=card.notes,
-            current_statement_month=current_ym,
-            current_statement_cents=current_total,
-            closed_unpaid_cents=closed_unpaid,
-            future_installments_cents=future_unpaid,
-            used_limit_cents=used_limit,
-            available_limit_cents=card.limit_cents - used_limit,
-            created_at=card.created_at,
-            updated_at=card.updated_at,
-        )
+        paid_by_card: dict[int, set[str]] = {}
+        for payment in all_payments:
+            paid_by_card.setdefault(payment.credit_card_id, set()).add(payment.statement_month)
 
-    def list_cards(self, *, include_archived: bool = False) -> list[CreditCardRead]:
-        """Lista cartões cadastrados com limite utilizado e fatura atual."""
+        result: list[CreditCardRead] = []
+        for card in cards:
+            current_ym = resolve_statement_month(today, card.closing_day, card.due_day)
+            entries = entries_by_card.get(card.id, [])
+            paid_months = paid_by_card.get(card.id, set())
+
+            current_total = 0
+            current_unpaid = 0
+            closed_unpaid = 0
+            future_unpaid = 0
+            for entry in entries:
+                if entry.statement_month == current_ym:
+                    current_total += entry.installment_amount_cents
+                if entry.statement_month in paid_months:
+                    continue
+                if entry.statement_month < current_ym:
+                    closed_unpaid += entry.installment_amount_cents
+                elif entry.statement_month == current_ym:
+                    current_unpaid += entry.installment_amount_cents
+                else:
+                    future_unpaid += entry.installment_amount_cents
+
+            used_limit = closed_unpaid + current_unpaid + future_unpaid
+            result.append(
+                CreditCardRead(
+                    id=card.id,
+                    name=card.name,
+                    ownership_type=card.ownership_type,  # type: ignore[arg-type]
+                    color=card.color,
+                    limit_cents=card.limit_cents,
+                    closing_day=card.closing_day,
+                    due_day=card.due_day,
+                    default_account_id=card.default_account_id,
+                    default_account_name=acc_names.get(card.default_account_id)
+                    if card.default_account_id
+                    else None,
+                    is_archived=card.is_archived,
+                    notes=card.notes,
+                    current_statement_month=current_ym,
+                    current_statement_cents=current_total,
+                    closed_unpaid_cents=closed_unpaid,
+                    future_installments_cents=future_unpaid,
+                    used_limit_cents=used_limit,
+                    available_limit_cents=card.limit_cents - used_limit,
+                    created_at=card.created_at,
+                    updated_at=card.updated_at,
+                )
+            )
+        return result
+
+    def _build_card_read(self, card: CreditCard, ref_today: date | None = None) -> CreditCardRead:
+        return self._build_card_reads([card], ref_today=ref_today)[0]
+
+    def get_cards_statement_totals(
+        self, card_ids: list[int], months: list[str]
+    ) -> dict[int, dict[str, int]]:
+        """Agrega totais de faturas por cartão e competência em uma única query SQL."""
+        if not card_ids or not months:
+            return {}
+        rows = self.db.execute(
+            select(
+                CardEntry.credit_card_id,
+                CardEntry.statement_month,
+                func.coalesce(func.sum(CardEntry.installment_amount_cents), 0),
+            )
+            .where(
+                CardEntry.credit_card_id.in_(card_ids),
+                CardEntry.statement_month.in_(months),
+            )
+            .group_by(CardEntry.credit_card_id, CardEntry.statement_month)
+        ).all()
+        totals: dict[int, dict[str, int]] = {}
+        for cid, ym, total_cents in rows:
+            totals.setdefault(int(cid), {})[str(ym)] = int(total_cents or 0)
+        return totals
+
+    def list_cards(
+        self,
+        *,
+        include_archived: bool = False,
+        ownership_type: OwnershipType | None = None,
+    ) -> list[CreditCardRead]:
+        """Lista cartões cadastrados com limite utilizado e fatura atual em consulta em lote."""
         stmt = select(CreditCard).order_by(CreditCard.is_archived.asc(), CreditCard.name.asc())
         if not include_archived:
             stmt = stmt.where(CreditCard.is_archived.is_(False))
+        if ownership_type is not None:
+            stmt = stmt.where(CreditCard.ownership_type == ownership_type)
         rows = list(self.db.scalars(stmt).all())
-        return [self._build_card_read(row) for row in rows]
+        return self._build_card_reads(rows)
 
     def create_card(self, payload: CreditCardCreate) -> CreditCardRead:
         """Cria um cartão de crédito validando duplicidade de nome ativo e conta padrão."""
@@ -200,6 +269,7 @@ class CardService:
 
         card = CreditCard(
             name=payload.name,
+            ownership_type=payload.ownership_type,
             color=payload.color,
             limit_cents=payload.limit_cents,
             closing_day=payload.closing_day,
@@ -298,7 +368,7 @@ class CardService:
         card = self._get_card(card_id)
         if card.is_archived:
             raise ValidationError("Não é possível lançar compras em um cartão arquivado.")
-        self._validate_expense_category(payload.category_id)
+        self._validate_expense_category(payload.category_id, required=True)
 
         first_month = payload.statement_month or resolve_statement_month(
             payload.purchased_on, card.closing_day, card.due_day
@@ -370,7 +440,7 @@ class CardService:
 
         data = payload.model_dump(exclude_unset=True)
         if "category_id" in data:
-            self._validate_expense_category(data["category_id"])
+            self._validate_expense_category(data["category_id"], required=True)
         if "statement_month" in data and data["statement_month"]:
             paid_dest = self.db.scalars(
                 select(CardStatementPayment.id).where(
@@ -544,7 +614,16 @@ class CardService:
         if account_id is None:
             raise ValidationError("Selecione a conta bancária que pagará esta fatura.")
         self._validate_account(account_id)
-        self._validate_expense_category(payload.category_id)
+        category_id = payload.category_id
+        if category_id is not None:
+            self._validate_expense_category(category_id)
+        else:
+            category_id = ensure_system_category(
+                self.db,
+                name="Pagamento de Fatura",
+                kind="expense",
+                color=card.color,
+            ).id
 
         entries_sum = sum(
             self.db.scalars(
@@ -563,7 +642,7 @@ class CardService:
         tx = tx_service.create_transaction(
             TransactionCreate(
                 account_id=account_id,
-                category_id=payload.category_id,
+                category_id=category_id,
                 type="expense",
                 amount_cents=amount_cents,
                 occurred_on=paid_on,

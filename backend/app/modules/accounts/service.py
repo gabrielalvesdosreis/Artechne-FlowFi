@@ -5,7 +5,12 @@ from sqlalchemy.orm import Session
 
 from app.core.exceptions import ConflictError
 from app.modules.accounts.models import Account
-from app.modules.accounts.schemas import AccountCreate, AccountRead, AccountUpdate
+from app.modules.accounts.schemas import (
+    AccountCreate,
+    AccountRead,
+    AccountUpdate,
+    OwnershipType,
+)
 from app.modules.transactions.models import Transaction
 from app.shared.db_helpers import get_or_404
 
@@ -48,6 +53,7 @@ class AccountService:
             id=account.id,
             name=account.name,
             type=account.type,  # type: ignore[arg-type]
+            ownership_type=account.ownership_type,  # type: ignore[arg-type]
             initial_balance_cents=account.initial_balance_cents,
             current_balance_cents=account.initial_balance_cents + settled_delta,
             projected_balance_cents=account.initial_balance_cents + projected_delta,
@@ -58,11 +64,18 @@ class AccountService:
             updated_at=account.updated_at,
         )
 
-    def list_accounts(self, *, include_archived: bool = False) -> list[AccountRead]:
+    def list_accounts(
+        self,
+        *,
+        include_archived: bool = False,
+        ownership_type: OwnershipType | None = None,
+    ) -> list[AccountRead]:
         """Lista contas ordenadas por nome com saldos consolidados."""
         stmt = select(Account).order_by(Account.is_archived.asc(), Account.name.asc())
         if not include_archived:
             stmt = stmt.where(Account.is_archived.is_(False))
+        if ownership_type is not None:
+            stmt = stmt.where(Account.ownership_type == ownership_type)
         accounts = list(self.db.scalars(stmt).all())
         deltas = self._fetch_balance_deltas([acc.id for acc in accounts])
         return [self._to_read(acc, deltas.get(acc.id, (0, 0))) for acc in accounts]
@@ -78,6 +91,7 @@ class AccountService:
         account = Account(
             name=payload.name,
             type=payload.type,
+            ownership_type=payload.ownership_type,
             initial_balance_cents=payload.initial_balance_cents,
             currency=payload.currency.upper(),
             color=payload.color,

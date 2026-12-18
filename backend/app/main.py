@@ -5,13 +5,15 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.orm import Session
+from starlette.types import Scope
 
 from app.core.config import Settings
 from app.core.database import DatabaseManager, get_db
@@ -38,6 +40,16 @@ class HealthResponse(BaseModel):
     schema_revision: str | None
 
 
+class ImmutableStaticFiles(StaticFiles):
+    """StaticFiles com cache longo e imutável para bundles com hash de build."""
+
+    async def get_response(self, path: str, scope: Scope) -> Response:
+        response = await super().get_response(path, scope)
+        if response.status_code == 200:
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return response
+
+
 def _mount_frontend_if_built(app: FastAPI, dist_dir: Path) -> None:
     """Serve o build estático do Vue quando disponível (uso zero-config em porta única)."""
     index_file = dist_dir / "index.html"
@@ -46,7 +58,7 @@ def _mount_frontend_if_built(app: FastAPI, dist_dir: Path) -> None:
 
     assets_dir = dist_dir / "assets"
     if assets_dir.is_dir():
-        app.mount("/assets", StaticFiles(directory=assets_dir), name="frontend-assets")
+        app.mount("/assets", ImmutableStaticFiles(directory=assets_dir), name="frontend-assets")
 
     @app.get("/{full_path:path}", include_in_schema=False)
     async def serve_spa(full_path: str) -> FileResponse:
@@ -55,7 +67,7 @@ def _mount_frontend_if_built(app: FastAPI, dist_dir: Path) -> None:
         candidate = (dist_dir / full_path).resolve()
         if full_path and candidate.is_file() and candidate.is_relative_to(dist_dir.resolve()):
             return FileResponse(candidate)
-        return FileResponse(index_file)
+        return FileResponse(index_file, headers={"Cache-Control": "no-cache"})
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -89,6 +101,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.auth_runtime = auth_runtime
     app.state.login_rate_limiter = rate_limiter
 
+    app.add_middleware(GZipMiddleware, minimum_size=500)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=app_settings.cors_origins,

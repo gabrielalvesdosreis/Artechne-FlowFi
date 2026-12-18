@@ -640,17 +640,15 @@ def _execute_credit_card_statement_timeline(
         format_ym(*add_months_ym(today.year, today.month, offset))
         for offset in range(-2, 10)
     ]
-    series: list[SeriesDataset] = []
-    for card in cards:
-        overview = service.get_statements_overview(card.id, months_past=3, months_future=11)
-        by_month = {cycle.statement_month: cycle.total_cents for cycle in overview.cycles}
-        series.append(
-            SeriesDataset(
-                name=card.name,
-                color=card.color,
-                values_cents=[by_month.get(ym, 0) for ym in labels],
-            )
+    totals_by_card = service.get_cards_statement_totals([card.id for card in cards], labels)
+    series: list[SeriesDataset] = [
+        SeriesDataset(
+            name=card.name,
+            color=card.color,
+            values_cents=[totals_by_card.get(card.id, {}).get(ym, 0) for ym in labels],
         )
+        for card in cards
+    ]
 
     has_values = any(v > 0 for ds in series for v in ds.values_cents)
     return TimeSeriesResult(

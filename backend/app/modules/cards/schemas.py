@@ -10,12 +10,14 @@ from app.shared.schemas import HexColor, NonEmptyStr
 CardPurchaseAmountMode = Literal["total", "installment"]
 StatementStatus = Literal["paid", "closed_unpaid", "open", "future"]
 DeleteEntryScope = Literal["single", "group"]
+OwnershipType = Literal["pf", "pj"]
 
 
 class CreditCardCreate(BaseModel):
     """Payload de criação de cartão de crédito."""
 
     name: NonEmptyStr = Field(max_length=80)
+    ownership_type: OwnershipType = "pf"
     color: HexColor = "#820AD1"
     limit_cents: int = Field(gt=0)
     closing_day: int = Field(ge=1, le=31)
@@ -28,6 +30,7 @@ class CreditCardUpdate(BaseModel):
     """Payload parcial de edição ou arquivamento de cartão."""
 
     name: NonEmptyStr | None = Field(default=None, max_length=80)
+    ownership_type: OwnershipType | None = None
     color: HexColor | None = None
     limit_cents: int | None = Field(default=None, gt=0)
     closing_day: int | None = Field(default=None, ge=1, le=31)
@@ -44,6 +47,7 @@ class CreditCardRead(BaseModel):
 
     id: int
     name: str
+    ownership_type: OwnershipType = "pf"
     color: str
     limit_cents: int
     closing_day: int
@@ -66,7 +70,7 @@ class CardEntryCreate(BaseModel):
     """Payload para lançar compra à vista ou parcelada (por valor total ou valor da parcela)."""
 
     description: NonEmptyStr = Field(max_length=255)
-    category_id: int | None = None
+    category_id: int
     amount_mode: CardPurchaseAmountMode = "total"
     amount_cents: int = Field(gt=0)
     installment_total: int = Field(default=1, ge=1, le=48)

@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.shared.schemas import HexColor, NonEmptyStr
 
 AccountType = Literal["checking", "cash", "savings", "investment"]
+OwnershipType = Literal["pf", "pj"]
 
 
 class AccountCreate(BaseModel):
@@ -15,6 +16,7 @@ class AccountCreate(BaseModel):
 
     name: NonEmptyStr = Field(max_length=120)
     type: AccountType = "checking"
+    ownership_type: OwnershipType = "pf"
     initial_balance_cents: int = 0
     currency: str = Field(default="BRL", min_length=3, max_length=3)
     color: HexColor = "#3B82F6"
@@ -25,6 +27,7 @@ class AccountUpdate(BaseModel):
 
     name: NonEmptyStr | None = Field(default=None, max_length=120)
     type: AccountType | None = None
+    ownership_type: OwnershipType | None = None
     initial_balance_cents: int | None = None
     currency: str | None = Field(default=None, min_length=3, max_length=3)
     color: HexColor | None = None
@@ -39,6 +42,7 @@ class AccountRead(BaseModel):
     id: int
     name: str
     type: AccountType
+    ownership_type: OwnershipType = "pf"
     initial_balance_cents: int
     current_balance_cents: int
     projected_balance_cents: int

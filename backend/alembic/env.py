@@ -47,7 +47,7 @@ def run_migrations_online() -> None:
         from pathlib import Path
 
         db_path = Path(configured_url.removeprefix("sqlite:///"))
-        connectable = build_sqlite_engine(db_path)
+        connectable = build_sqlite_engine(db_path, enforce_foreign_keys=False)
     elif configured_url:
         from sqlalchemy import engine_from_config
 
@@ -59,7 +59,7 @@ def run_migrations_online() -> None:
     else:
         settings = Settings()
         settings.ensure_directories()
-        connectable = build_sqlite_engine(settings.database_path)
+        connectable = build_sqlite_engine(settings.database_path, enforce_foreign_keys=False)
 
     with connectable.connect() as connection:
         context.configure(
@@ -69,6 +69,13 @@ def run_migrations_online() -> None:
         )
         with context.begin_transaction():
             context.run_migrations()
+
+        if connection.dialect.name == "sqlite":
+            fk_violations = connection.exec_driver_sql("PRAGMA foreign_key_check;").fetchall()
+            if fk_violations:
+                raise RuntimeError(
+                    f"Violações de chave estrangeira após migração: {fk_violations}"
+                )
 
     connectable.dispose()
 

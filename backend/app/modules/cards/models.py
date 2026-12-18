@@ -26,11 +26,16 @@ class CreditCard(TimestampMixin, Base):
         CheckConstraint("limit_cents > 0", name="positive_card_limit"),
         CheckConstraint("closing_day >= 1 AND closing_day <= 31", name="valid_card_closing_day"),
         CheckConstraint("due_day >= 1 AND due_day <= 31", name="valid_card_due_day"),
+        CheckConstraint(
+            "ownership_type IN ('pf', 'pj')",
+            name="valid_card_ownership_type",
+        ),
         CheckConstraint("length(trim(name)) > 0", name="non_empty_card_name"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     name: Mapped[str] = mapped_column(String(80), nullable=False)
+    ownership_type: Mapped[str] = mapped_column(String(8), nullable=False, default="pf")
     color: Mapped[str] = mapped_column(String(7), nullable=False, default="#820AD1")
     limit_cents: Mapped[int] = mapped_column(Integer, nullable=False)
     closing_day: Mapped[int] = mapped_column(Integer, nullable=False)

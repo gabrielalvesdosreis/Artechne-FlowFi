@@ -17,7 +17,7 @@ class TransactionCreate(BaseModel):
     """Payload para lançamento de receita ou despesa."""
 
     account_id: int
-    category_id: int | None = None
+    category_id: int
     type: EntryType
     amount_cents: int = Field(gt=0)
     occurred_on: date

@@ -69,6 +69,7 @@ def test_salary_commitments_colors_revenues_and_projection(client: TestClient) -
         "/api/planning/commitments",
         json={
             "description": "Cartão Nubank",
+            "category_id": cat_exp["id"],
             "amount_cents": 200_000,
             "due_day": 15,
             "payment_method": "credit_card",
@@ -81,6 +82,7 @@ def test_salary_commitments_colors_revenues_and_projection(client: TestClient) -
         "/api/planning/commitments",
         json={
             "description": "Cartão Caixa",
+            "category_id": cat_exp["id"],
             "amount_cents": 100_000,
             "due_day": 20,
             "payment_method": "credit_card",
@@ -93,6 +95,7 @@ def test_salary_commitments_colors_revenues_and_projection(client: TestClient) -
         "/api/planning/commitments",
         json={
             "description": "Alimentação",
+            "category_id": cat_exp["id"],
             "amount_cents": 120_000,
             "due_day": 1,
             "payment_method": "boleto_debit",
@@ -101,6 +104,29 @@ def test_salary_commitments_colors_revenues_and_projection(client: TestClient) -
             "color": "#157A4B",
         },
     ).json()
+
+    # Exige categoria em gastos mensais e faturamentos externos
+    missing_comm_cat = client.post(
+        "/api/planning/commitments",
+        json={
+            "description": "Sem categoria",
+            "amount_cents": 5_000,
+            "due_day": 5,
+            "payment_method": "boleto_debit",
+        },
+    )
+    assert missing_comm_cat.status_code == 422
+
+    missing_rev_cat = client.post(
+        "/api/planning/revenues",
+        json={
+            "description": "Sem categoria",
+            "amount_cents": 25_000,
+            "expected_on": date.today().isoformat(),
+            "account_id": acc["id"],
+        },
+    )
+    assert missing_rev_cat.status_code == 422
     assert c_nubank["color"] == "#820AD1"
     assert c_caixa["color"] == "#005CA9"
     assert c_mercado["expense_nature"] == "variable"

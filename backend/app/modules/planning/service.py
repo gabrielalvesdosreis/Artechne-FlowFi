@@ -35,7 +35,7 @@ from app.modules.planning.schemas import (
 from app.modules.transactions.models import Transaction
 from app.modules.transactions.schemas import TransactionCreate
 from app.modules.transactions.service import TransactionService
-from app.shared.db_helpers import get_or_404
+from app.shared.db_helpers import ensure_system_category, get_or_404
 
 
 def resolve_payday_on(
@@ -93,8 +93,16 @@ class PlanningService:
             raise ValidationError("Conta arquivada não pode ser vinculada ao planejamento.")
         return acc
 
-    def _validate_category(self, category_id: int | None, expected_kind: str) -> Category | None:
+    def _validate_category(
+        self,
+        category_id: int | None,
+        expected_kind: str,
+        *,
+        required: bool = False,
+    ) -> Category | None:
         if category_id is None:
+            if required:
+                raise ValidationError("Selecione uma categoria para continuar.")
             return None
         cat = get_or_404(self.db, Category, category_id, "Categoria não encontrada.")
         if cat.is_archived:
@@ -212,13 +220,22 @@ class PlanningService:
         amount = payload.amount_cents or salary.amount_cents
         account_id = payload.account_id or salary.target_account_id
         self._validate_account(account_id)
-        self._validate_category(payload.category_id, "income")
+        category_id = payload.category_id
+        if category_id is not None:
+            self._validate_category(category_id, "income")
+        else:
+            category_id = ensure_system_category(
+                self.db,
+                name="Salário",
+                kind="income",
+                color="#157A4B",
+            ).id
 
         tx_service = TransactionService(self.db)
         tx = tx_service.create_transaction(
             TransactionCreate(
                 account_id=account_id,
-                category_id=payload.category_id,
+                category_id=category_id,
                 type="income",
                 amount_cents=amount,
                 occurred_on=received_date,
@@ -283,7 +300,7 @@ class PlanningService:
     def create_revenue(self, payload: ExternalRevenueCreate) -> ExternalRevenueRead:
         """Cria um lançamento de faturamento externo."""
         self._validate_account(payload.account_id)
-        self._validate_category(payload.category_id, "income")
+        self._validate_category(payload.category_id, "income", required=True)
         row = ExternalRevenue(
             description=payload.description,
             client_name=payload.client_name.strip() if payload.client_name else None,
@@ -317,7 +334,7 @@ class PlanningService:
         if "account_id" in data:
             self._validate_account(int(data["account_id"]))
         if "category_id" in data:
-            self._validate_category(data["category_id"], "income")
+            self._validate_category(data["category_id"], "income", required=True)
         for field, value in data.items():
             setattr(row, field, value)
         self.db.commit()
@@ -336,7 +353,12 @@ class PlanningService:
         category_id = payload.category_id if payload.category_id is not None else row.category_id
         received_date = payload.received_on or date.today()
         self._validate_account(account_id)
-        self._validate_category(category_id, "income")
+        if category_id is not None:
+            self._validate_category(category_id, "income")
+        else:
+            category_id = ensure_system_category(
+                self.db, name="Outros", kind="income", color="#157A4B"
+            ).id
 
         tx_service = TransactionService(self.db)
         desc = f"{row.description} ({row.client_name})" if row.client_name else row.description
@@ -465,7 +487,7 @@ class PlanningService:
             if payload.payment_method == "credit_card"
             else None
         )
-        self._validate_category(payload.category_id, "expense")
+        self._validate_category(payload.category_id, "expense", required=True)
         card_label = payload.card_label.strip() if payload.card_label else None
         if linked_card and not card_label:
             card_label = linked_card.name
@@ -504,7 +526,7 @@ class PlanningService:
         if data.get("payment_method") == "boleto_debit":
             data["credit_card_id"] = None
         if "category_id" in data:
-            self._validate_category(data["category_id"], "expense")
+            self._validate_category(data["category_id"], "expense", required=True)
         for field, value in data.items():
             if field == "card_label" and isinstance(value, str):
                 value = value.strip() or None
@@ -544,13 +566,21 @@ class PlanningService:
             else payload.credit_card_id
         )
 
+        commitment_category_id = (
+            row.category_id
+            if row.category_id is not None
+            else ensure_system_category(
+                self.db, name="Outros", kind="expense", color=row.color or "#596070"
+            ).id
+        )
+
         if target_card_id is not None:
             self._validate_credit_card(target_card_id)
             CardService(self.db).create_entry(
                 target_card_id,
                 CardEntryCreate(
                     description=row.description,
-                    category_id=row.category_id,
+                    category_id=commitment_category_id,
                     amount_mode="total",
                     amount_cents=amount,
                     installment_total=1,
@@ -574,7 +604,7 @@ class PlanningService:
 
         tx = Transaction(
             account_id=account_id,
-            category_id=row.category_id,
+            category_id=commitment_category_id,
             type="expense",
             direction="out",
             amount_cents=amount,

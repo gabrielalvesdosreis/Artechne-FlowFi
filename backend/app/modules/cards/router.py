@@ -15,6 +15,7 @@ from app.modules.cards.schemas import (
     CreditCardRead,
     CreditCardUpdate,
     DeleteEntryScope,
+    OwnershipType,
     PayCardStatementRequest,
 )
 from app.modules.cards.service import CardService
@@ -34,9 +35,10 @@ CardServiceDep = Annotated[CardService, Depends(get_card_service)]
 def list_cards(
     service: CardServiceDep,
     include_archived: Annotated[bool, Query()] = False,
+    ownership_type: Annotated[OwnershipType | None, Query()] = None,
 ) -> list[CreditCardRead]:
     """Lista cartões de crédito com uso de limite e fatura atual."""
-    return service.list_cards(include_archived=include_archived)
+    return service.list_cards(include_archived=include_archived, ownership_type=ownership_type)
 
 
 @router.post("", response_model=CreditCardRead, status_code=status.HTTP_201_CREATED)

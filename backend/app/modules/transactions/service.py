@@ -38,8 +38,12 @@ class TransactionService:
         self,
         category_id: int | None,
         entry_type: str,
+        *,
+        required: bool = False,
     ) -> Category | None:
         if category_id is None:
+            if required:
+                raise ValidationError("Selecione uma categoria para este lançamento.")
             return None
         category = get_or_404(self.db, Category, category_id, "Categoria não encontrada.")
         if category.is_archived:
@@ -193,7 +197,7 @@ class TransactionService:
     def create_transaction(self, payload: TransactionCreate) -> TransactionRead:
         """Cria um lançamento de receita ou despesa com direção derivada automaticamente."""
         self._validate_active_account(payload.account_id)
-        self._validate_category_for_entry(payload.category_id, payload.type)
+        self._validate_category_for_entry(payload.category_id, payload.type, required=True)
 
         direction = "in" if payload.type == "income" else "out"
         tx = Transaction(
@@ -241,7 +245,7 @@ class TransactionService:
         if "account_id" in updates:
             self._validate_active_account(next_account_id)
         if "category_id" in updates or "type" in updates:
-            self._validate_category_for_entry(next_category_id, next_type)
+            self._validate_category_for_entry(next_category_id, next_type, required=True)
 
         if "notes" in updates and updates["notes"] is not None:
             updates["notes"] = updates["notes"].strip() or None

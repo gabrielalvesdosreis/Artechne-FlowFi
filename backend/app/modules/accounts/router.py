@@ -6,7 +6,12 @@ from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.modules.accounts.schemas import AccountCreate, AccountRead, AccountUpdate
+from app.modules.accounts.schemas import (
+    AccountCreate,
+    AccountRead,
+    AccountUpdate,
+    OwnershipType,
+)
 from app.modules.accounts.service import AccountService
 
 router = APIRouter(prefix="/accounts", tags=["accounts"])
@@ -24,9 +29,13 @@ AccountServiceDep = Annotated[AccountService, Depends(get_account_service)]
 def list_accounts(
     service: AccountServiceDep,
     include_archived: Annotated[bool, Query()] = False,
+    ownership_type: Annotated[OwnershipType | None, Query()] = None,
 ) -> list[AccountRead]:
     """Lista contas financeiras com saldo atual e projetado."""
-    return service.list_accounts(include_archived=include_archived)
+    return service.list_accounts(
+        include_archived=include_archived,
+        ownership_type=ownership_type,
+    )
 
 
 @router.post("", response_model=AccountRead, status_code=status.HTTP_201_CREATED)
