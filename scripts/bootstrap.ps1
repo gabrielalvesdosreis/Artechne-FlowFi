@@ -258,7 +258,7 @@ try {
     }
     Write-Host ""
     Write-Host "==========================================================" -ForegroundColor Green
-    Write-Host "  Artechne Organizze ativo em: $AppUrl" -ForegroundColor Green
+    Write-Host "  Artechne FlowFi ativo em: $AppUrl" -ForegroundColor Green
     Write-Host "  Feche esta janela ou pressione Ctrl+C para encerrar." -ForegroundColor Green
     Write-Host "==========================================================" -ForegroundColor Green
     Write-Host ""

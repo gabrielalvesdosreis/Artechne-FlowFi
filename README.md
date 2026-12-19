@@ -1,4 +1,4 @@
-# Artechne Organizze
+# Artechne FlowFi
 
 Aplicação web modular para gestão financeira pessoal com **SQLite local**, **dashboards personalizáveis** (`GridStack.js` + `Apache ECharts`), **backup/restauração integrados** e suporte a dois modos de execução a partir do mesmo código-fonte:
 
@@ -16,7 +16,7 @@ Aplicação web modular para gestão financeira pessoal com **SQLite local**, **
 - **Salário, Faturamentos e Previsão de Investimentos:** cadastro e edição de salário (com dia fixo, N-ésimo dia útil ou em aberto para preencher quando cair), lançamentos de faturamentos externos, gastos mensais com seletor de cores, cálculo automático de quanto guardar ao receber e projeção de 6 meses.
 - **Dashboards Personalizáveis e Otimizados:** múltiplos painéis, Modo Travado por padrão e Modo Edição com GridStack.js (12 cols desktop / 6 cols tablet / 1 col mobile), 16 métricas no `MetricRegistry`, consultas SQL em lote, `GZip` e cache imutável de assets.
 - **Backups e Restauração SQLite com Guia Integrado:** tutorial em linguagem simples na interface, snapshots consistentes a quente (`WAL`), hash SHA-256, download `.db`, restauração com `PRAGMA integrity_check` e cópia automática `pre_restore`.
-- **Segurança em Produção:** autenticação via `PBKDF2-HMAC-SHA256` e cookie `HttpOnly` assinado, proteção contra força bruta no login e bloqueio de inicialização (*fail-closed*) em `ORGANIZZE_ENV=production`.
+- **Segurança em Produção:** autenticação via `PBKDF2-HMAC-SHA256` e cookie `HttpOnly` assinado, proteção contra força bruta no login e bloqueio de inicialização (*fail-closed*) em `FLOWFI_ENV=production` (com fallback para variáveis `ORGANIZZE_*`).
 
 ---
 
@@ -35,7 +35,7 @@ Aplicação web modular para gestão financeira pessoal com **SQLite local**, **
 Para publicar com segurança em domínio próprio:
 - Utilize o `Dockerfile` na raiz do repositório com **Build Pack = Dockerfile** e porta exposta **`8000`**.
 - Monte obrigatoriamente um volume persistente em **`/app/data`**.
-- Configure `ORGANIZZE_ENV=production`, `ORGANIZZE_SECRET_KEY`, `ORGANIZZE_ADMIN_USERNAME`, `ORGANIZZE_ADMIN_PASSWORD_HASH` (ou `ORGANIZZE_ADMIN_PASSWORD`) e `ORGANIZZE_CORS_ORIGINS` com base em [.env.example](./.env.example).
+- Configure `FLOWFI_ENV=production`, `FLOWFI_SECRET_KEY`, `FLOWFI_ADMIN_USERNAME`, `FLOWFI_ADMIN_PASSWORD_HASH` (ou `FLOWFI_ADMIN_PASSWORD`) e `FLOWFI_CORS_ORIGINS` com base em [.env.example](./.env.example). Variáveis legadas `ORGANIZZE_*` também são aceitas automaticamente.
 
 Passo a passo completo: [docs/DEPLOY-COOLIFY-CLOUDFLARE.md](./docs/DEPLOY-COOLIFY-CLOUDFLARE.md).
 

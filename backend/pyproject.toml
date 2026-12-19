@@ -1,7 +1,7 @@
 [project]
-name = "artechne-organizze-backend"
-version = "0.5.0"
-description = "Backend modular do sistema financeiro pessoal Artechne Organizze"
+name = "artechne-flowfi-backend"
+version = "0.5.1"
+description = "Backend modular do sistema financeiro pessoal Artechne FlowFi"
 readme = "../README.md"
 requires-python = ">=3.12"
 dependencies = [

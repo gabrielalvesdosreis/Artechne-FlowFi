@@ -1,6 +1,6 @@
 {
-  "name": "artechne-organizze-frontend",
-  "version": "0.5.0",
+  "name": "artechne-flowfi-frontend",
+  "version": "0.5.1",
   "private": true,
   "type": "module",
   "scripts": {

@@ -67,9 +67,9 @@ def test_spa_mount_serves_frontend_while_preserving_api_404(tmp_path: Path) -> N
     dist_dir.mkdir()
     assets_dir = dist_dir / "assets"
     assets_dir.mkdir()
-    (assets_dir / "app-abc123.js").write_text("console.log('organizze');", encoding="utf-8")
+    (assets_dir / "app-abc123.js").write_text("console.log('flowfi');", encoding="utf-8")
     (dist_dir / "index.html").write_text(
-        "<html><body>Organizze SPA</body></html>", encoding="utf-8"
+        "<html><body>FlowFi SPA</body></html>", encoding="utf-8"
     )
     (dist_dir / "robots.txt").write_text("User-agent: *\nAllow: /\n", encoding="utf-8")
 
@@ -81,7 +81,7 @@ def test_spa_mount_serves_frontend_while_preserving_api_404(tmp_path: Path) -> N
     with SpaClient(create_app(settings)) as spa_client:
         home = spa_client.get("/")
         assert home.status_code == 200
-        assert "Organizze SPA" in home.text
+        assert "FlowFi SPA" in home.text
         assert home.headers.get("cache-control") == "no-cache"
 
         asset = spa_client.get("/assets/app-abc123.js")

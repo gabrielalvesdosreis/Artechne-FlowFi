@@ -38,3 +38,4 @@ Expor uma ferramenta financeira pessoal com API REST e download/restauração de
 
 - **Positivas:** o mesmo repositório atende usuários locais no Windows com 1 clique e roda com segurança na VPS Oracle em um container leve de baixo consumo de memória.
 - **Limitações aceitas:** para múltiplos usuários simultâneos no futuro ou escala horizontal com vários workers, será necessário migrar o banco de SQLite para PostgreSQL; para uso pessoal/monousuário na VPS Oracle, SQLite WAL em volume persistente com `--workers 1` e backups integrados é simples, rápido e confiável.
+- **Nota de atualização (v0.5.1):** após a adoção da marca **Artechne FlowFi** (`flowfi.netclouddev.net`), a aplicação passou a priorizar o prefixo `FLOWFI_*` mantendo fallback automático para variáveis legadas `ORGANIZZE_*` em produção.

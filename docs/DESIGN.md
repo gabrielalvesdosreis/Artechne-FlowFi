@@ -1,4 +1,4 @@
-# DESIGN.md — Sistema Visual Artechne Organizze
+# DESIGN.md — Sistema Visual Artechne FlowFi
 
 Este documento trava as decisões visuais e de ergonomia da interface para evitar improvisos, garantir consistência e eliminar padrões genéricos ("AI slop").
 
@@ -64,7 +64,7 @@ Este documento trava as decisões visuais e de ergonomia da interface para evita
 ## 5. Marca Oficial (`ArtechneLogo`)
 
 * O monograma oficial `AT` é aplicado a partir do recorte transparente original em PNG (`frontend/src/assets/artechne-logo.png`, derivado da arte oficial da marca sem caixa opaca de fundo).
-* Os favicons (`favicon-48x48.png`, `favicon-96x96.png`, `favicon-192x192.png`, `favicon.ico`, `apple-touch-icon.png`) e a imagem Open Graph (`og-artechne-organizze.png`) utilizam exatamente o mesmo recorte de origem.
+* Os favicons (`favicon-48x48.png`, `favicon-96x96.png`, `favicon-192x192.png`, `favicon.ico`, `apple-touch-icon.png`) e a imagem Open Graph (`og-artechne-flowfi.png`) utilizam exatamente o mesmo recorte de origem.
 * No cabeçalho e login em tema claro, a marca aparece diretamente sobre superfície mineral ou branca neutra mantendo contraste fiel com o azul `#1C3294` e roxo `#371A86`.
 
 ---

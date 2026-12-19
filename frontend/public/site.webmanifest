@@ -1,6 +1,6 @@
 {
-  "name": "Artechne Organizze",
-  "short_name": "Organizze",
+  "name": "Artechne FlowFi",
+  "short_name": "FlowFi",
   "description": "Sistema de gestão financeira pessoal da Artechne com dashboards personalizáveis, controle de contas, lançamentos e backups SQLite.",
   "lang": "pt-BR",
   "start_url": "/",

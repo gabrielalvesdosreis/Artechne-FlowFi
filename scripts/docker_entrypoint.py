@@ -19,6 +19,15 @@ def _chown_recursive(path: Path, uid: int, gid: int) -> None:
             os.chown(root_path / name, uid, gid)
 
 
+def _env(suffix: str, default: str) -> str:
+    """Resolve variável FLOWFI_* com fallback automático para o prefixo legado ORGANIZZE_*."""
+    return (
+        os.environ.get(f"FLOWFI_{suffix}")
+        or os.environ.get(f"ORGANIZZE_{suffix}")
+        or default
+    )
+
+
 def main() -> None:
     data_dir = Path("/app/data")
     backup_dir = data_dir / "backups"
@@ -27,7 +36,7 @@ def main() -> None:
     if os.name != "nt" and os.geteuid() == 0:
         import pwd
 
-        target_user = os.environ.get("ORGANIZZE_RUN_USER", "appuser")
+        target_user = _env("RUN_USER", "appuser")
         pw = pwd.getpwnam(target_user)
         _chown_recursive(data_dir, pw.pw_uid, pw.pw_gid)
         os.setgid(pw.pw_gid)
@@ -35,8 +44,8 @@ def main() -> None:
 
     args = sys.argv[1:]
     if not args:
-        host = os.environ.get("ORGANIZZE_APP_HOST", "0.0.0.0")
-        port = os.environ.get("ORGANIZZE_APP_PORT", "8000")
+        host = _env("APP_HOST", "0.0.0.0")
+        port = _env("APP_PORT", "8000")
         args = [
             "uvicorn",
             "app.main:app",

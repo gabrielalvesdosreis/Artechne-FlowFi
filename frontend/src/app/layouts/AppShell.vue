@@ -69,7 +69,7 @@ onMounted(async () => {
                 <ArtechneLogo variant="duotone" size-class="h-9 w-9 shrink-0" />
                 <div class="leading-tight">
                   <span class="block text-sm font-bold tracking-tight text-[#12151C]">Artechne</span>
-                  <span class="block text-[11px] font-medium text-[#596070]">Organizze</span>
+                  <span class="block text-[11px] font-medium text-[#596070]">FlowFi</span>
                 </div>
               </button>
 

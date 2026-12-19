@@ -41,23 +41,48 @@ def test_cors_origins_accepts_comma_separated_and_json_formats(tmp_path: Path) -
     s1 = Settings(
         database_path=tmp_path / "a.db",
         backup_dir=tmp_path / "b",
-        cors_origins="https://organizze.netclouddev.net, https://netclouddev.net",
+        cors_origins="https://flowfi.netclouddev.net, https://netclouddev.net",
     )
     assert s1.cors_origins == [
-        "https://organizze.netclouddev.net",
+        "https://flowfi.netclouddev.net",
         "https://netclouddev.net",
     ]
 
     s2 = Settings(
         database_path=tmp_path / "c.db",
         backup_dir=tmp_path / "d",
-        cors_origins='["https://organizze.netclouddev.net"]',
+        cors_origins='["https://flowfi.netclouddev.net"]',
     )
-    assert s2.cors_origins == ["https://organizze.netclouddev.net"]
+    assert s2.cors_origins == ["https://flowfi.netclouddev.net"]
+
+
+def test_settings_accepts_flowfi_and_legacy_organizze_env_prefixes(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("ORGANIZZE_CORS_ORIGINS", "https://legacy.netclouddev.net")
+    monkeypatch.setenv("ORGANIZZE_ADMIN_USERNAME", "gabriel_legado")
+    monkeypatch.delenv("FLOWFI_CORS_ORIGINS", raising=False)
+    monkeypatch.delenv("FLOWFI_ADMIN_USERNAME", raising=False)
+
+    from_legacy = Settings(
+        database_path=tmp_path / "legacy.db",
+        backup_dir=tmp_path / "legacy_backups",
+    )
+    assert from_legacy.cors_origins == ["https://legacy.netclouddev.net"]
+    assert from_legacy.admin_username == "gabriel_legado"
+
+    monkeypatch.setenv("FLOWFI_ADMIN_USERNAME", "gabriel_flowfi")
+    overridden = Settings(
+        database_path=tmp_path / "override.db",
+        backup_dir=tmp_path / "override_backups",
+    )
+    assert overridden.admin_username == "gabriel_flowfi"
+    assert overridden.cors_origins == ["https://legacy.netclouddev.net"]
 
 
 def test_production_mode_fails_closed_without_valid_secrets(tmp_path: Path) -> None:
-    with pytest.raises(RuntimeError, match="ORGANIZZE_SECRET_KEY"):
+    with pytest.raises(RuntimeError, match="FLOWFI_SECRET_KEY"):
         create_app(
             Settings(
                 env="production",
@@ -68,7 +93,7 @@ def test_production_mode_fails_closed_without_valid_secrets(tmp_path: Path) -> N
             )
         )
 
-    with pytest.raises(RuntimeError, match="ORGANIZZE_ADMIN_PASSWORD"):
+    with pytest.raises(RuntimeError, match="FLOWFI_ADMIN_PASSWORD"):
         create_app(
             Settings(
                 env="production",
@@ -78,7 +103,7 @@ def test_production_mode_fails_closed_without_valid_secrets(tmp_path: Path) -> N
             )
         )
 
-    with pytest.raises(RuntimeError, match="ORGANIZZE_ADMIN_PASSWORD_HASH inválido"):
+    with pytest.raises(RuntimeError, match="FLOWFI_ADMIN_PASSWORD_HASH inválido"):
         create_app(
             _prod_settings(tmp_path, password_hash="formato-invalido"),
         )

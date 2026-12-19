@@ -20,7 +20,7 @@ HASH_SCHEME = "pbkdf2_sha256"
 
 
 def hash_password(password: str, *, iterations: int = PBKDF2_ITERATIONS) -> str:
-    """Gera hash PBKDF2-HMAC-SHA256 salgado pronto para ORGANIZZE_ADMIN_PASSWORD_HASH."""
+    """Gera hash PBKDF2-HMAC-SHA256 salgado pronto para FLOWFI_ADMIN_PASSWORD_HASH."""
     if not password:
         raise ValueError("A senha não pode ser vazia.")
     salt = secrets.token_bytes(16)
@@ -150,7 +150,7 @@ def build_auth_runtime(settings: Settings) -> AuthRuntimeConfig:
     if configured_hash:
         if not is_valid_password_hash(configured_hash):
             raise RuntimeError(
-                "ORGANIZZE_ADMIN_PASSWORD_HASH inválido. Gere um hash usando "
+                "FLOWFI_ADMIN_PASSWORD_HASH inválido. Gere um hash usando "
                 "`uv run python -m app.modules.auth.security`."
             )
         effective_hash = configured_hash
@@ -197,7 +197,7 @@ class LoginRateLimiter:
 
 
 if __name__ == "__main__":
-    raw = getpass("Digite a senha para gerar ORGANIZZE_ADMIN_PASSWORD_HASH: ")
+    raw = getpass("Digite a senha para gerar FLOWFI_ADMIN_PASSWORD_HASH: ")
     confirm = getpass("Confirme a senha: ")
     if raw != confirm:
         raise SystemExit("As senhas não conferem.")

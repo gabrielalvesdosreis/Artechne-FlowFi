@@ -4,6 +4,17 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo em p
 
 ---
 
+## [0.5.1] - 2026-12-19
+
+### Mudança de Marca para Artechne FlowFi e Domínio `flowfi.netclouddev.net`
+
+- Adoção oficial do nome **Artechne FlowFi** na interface web (`AppShell`, `LoginView`), cabeçalhos HTML, metadados SEO/Schema.org, manifesto PWA (`site.webmanifest`), pacotes (`artechne-flowfi-backend`, `artechne-flowfi-frontend`), scripts Windows (`iniciar.bat`, `scripts/bootstrap.ps1`) e documentação.
+- Atualização de URL canônica, `robots.txt`, `sitemap.xml`, `.env.example` e guia de implantação para `https://flowfi.netclouddev.net/`.
+- Geração da nova imagem de compartilhamento Open Graph (`og-artechne-flowfi.png`, `1200x630`) com a logo oficial `AT` e remoção de `og-artechne-organizze.png`.
+- Suporte prioritário a variáveis de ambiente `FLOWFI_*` em `Settings` e `docker_entrypoint.py` mantendo fallback automático para o prefixo legado `ORGANIZZE_*` para evitar quebra em implantações existentes.
+
+---
+
 ## [0.5.0] - 2026-12-18
 
 ### Identidade Visual Oficial, Responsividade Completa, PF/PJ e Otimizações

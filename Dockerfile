@@ -12,12 +12,12 @@ FROM python:3.12-slim AS runtime
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PATH="/app/backend/.venv/bin:$PATH" \
-    ORGANIZZE_ENV=production \
-    ORGANIZZE_APP_HOST=0.0.0.0 \
-    ORGANIZZE_APP_PORT=8000 \
-    ORGANIZZE_DATABASE_PATH=/app/data/finance.db \
-    ORGANIZZE_BACKUP_DIR=/app/data/backups \
-    ORGANIZZE_FRONTEND_DIST_DIR=/app/frontend/dist
+    FLOWFI_ENV=production \
+    FLOWFI_APP_HOST=0.0.0.0 \
+    FLOWFI_APP_PORT=8000 \
+    FLOWFI_DATABASE_PATH=/app/data/finance.db \
+    FLOWFI_BACKUP_DIR=/app/data/backups \
+    FLOWFI_FRONTEND_DIST_DIR=/app/frontend/dist
 
 COPY --from=ghcr.io/astral-sh/uv:0.7.12 /uv /uvx /bin/
 

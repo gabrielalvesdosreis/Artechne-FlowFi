@@ -28,7 +28,7 @@ async function submit() {
         <ArtechneLogo variant="duotone" size-class="h-10 w-10 shrink-0" />
         <div class="leading-tight">
           <h1 id="login-heading" class="text-base font-bold tracking-tight text-[#12151C]">
-            Artechne Organizze
+            Artechne FlowFi
           </h1>
           <p class="mt-0.5 text-xs text-[#596070]">Acesso privado ao painel financeiro</p>
         </div>
@@ -86,7 +86,7 @@ async function submit() {
     </section>
 
     <footer class="relative z-10 mt-5 max-w-sm text-center text-xs leading-relaxed text-[#596070]">
-      Artechne Organizze: gestão financeira pessoal privada da Artechne para controle de contas,
+      Artechne FlowFi: gestão financeira pessoal privada da Artechne para controle de contas,
       lançamentos, dashboards personalizáveis e backups locais.
     </footer>
   </main>

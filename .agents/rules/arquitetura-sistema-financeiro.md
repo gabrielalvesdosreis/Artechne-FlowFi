@@ -74,8 +74,8 @@ A arquitetura deverá permitir adicionar novos widgets sem reconstruir o sistema
 
 ## 7. Ambiente e Implantação
 - Suporte a dois modos oficiais a partir do mesmo código-fonte:
-  1. **Execução local no Windows (`ORGANIZZE_ENV=local`):** zero-config via `iniciar.bat`, dados em `data/`, sem login obrigatório.
-  2. **Implantação privada em VPS Oracle via Docker/Coolify + Cloudflare DNS (`ORGANIZZE_ENV=production`):** autenticação obrigatória (*fail-closed*), cookies `HttpOnly` sobre HTTPS, volume persistente para banco SQLite e backups, e worker único (`--workers 1`) para consistência WAL.
+  1. **Execução local no Windows (`FLOWFI_ENV=local`):** zero-config via `iniciar.bat`, dados em `data/`, sem login obrigatório.
+  2. **Implantação privada em VPS Oracle via Docker/Coolify + Cloudflare DNS (`FLOWFI_ENV=production`):** autenticação obrigatória (*fail-closed*), cookies `HttpOnly` sobre HTTPS, volume persistente para banco SQLite e backups, e worker único (`--workers 1`) para consistência WAL. (Variáveis legadas `ORGANIZZE_*` permanecem aceitas como fallback.)
 - Sem envio automático de informações financeiras para serviços externos ou agregadores bancários.
 - Nunca utilizar emojis em documentação, commits, README ou textos da interface.
 

@@ -1,1 +1,1 @@
-"""Pacote principal do backend Artechne-Organizze."""
+"""Pacote principal do backend Artechne FlowFi."""

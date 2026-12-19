@@ -1,1 +1,1 @@
-"""Módulos de domínio do monólito Artechne-Organizze."""
+"""Módulos de domínio do monólito Artechne FlowFi."""

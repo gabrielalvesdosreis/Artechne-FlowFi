@@ -1,4 +1,4 @@
-# Roadmap — Sistema Financeiro Pessoal (Artechne-Organizze)
+# Roadmap — Sistema Financeiro Pessoal (Artechne FlowFi)
 
 Este documento mantém o histórico vivo do que já foi construído e da lista completa de módulos planejados para que nenhuma funcionalidade futura seja esquecida entre as fases.
 

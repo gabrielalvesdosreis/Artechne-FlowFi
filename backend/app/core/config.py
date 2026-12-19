@@ -5,7 +5,14 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 from pydantic import Field, field_validator
-from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+from pydantic_settings import (
+    BaseSettings,
+    DotEnvSettingsSource,
+    EnvSettingsSource,
+    NoDecode,
+    PydanticBaseSettingsSource,
+    SettingsConfigDict,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 BACKEND_DIR = REPO_ROOT / "backend"
@@ -15,8 +22,8 @@ class Settings(BaseSettings):
     """Configurações da aplicação com padrões locais zero-config e validação em produção."""
 
     env: Literal["local", "production"] = "local"
-    app_name: str = "Artechne Organizze"
-    app_version: str = "0.5.0"
+    app_name: str = "Artechne FlowFi"
+    app_version: str = "0.5.1"
     app_host: str = "127.0.0.1"
     app_port: int = 8000
 
@@ -37,16 +44,42 @@ class Settings(BaseSettings):
     admin_password: str | None = None
     admin_password_hash: str | None = None
     secret_key: str | None = None
-    session_cookie_name: str = "artechne_session"
+    session_cookie_name: str = "artechne_flowfi_session"
     session_ttl_hours: int = Field(default=168, ge=1, le=720)
     cookie_secure: bool | None = None
 
     model_config = SettingsConfigDict(
-        env_prefix="ORGANIZZE_",
+        env_prefix="FLOWFI_",
         env_file=REPO_ROOT / ".env",
         env_file_encoding="utf-8",
         extra="ignore",
     )
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        """Prioriza variáveis FLOWFI_* e mantém fallback automático para ORGANIZZE_*."""
+        legacy_env = EnvSettingsSource(settings_cls, env_prefix="ORGANIZZE_")
+        legacy_dotenv = DotEnvSettingsSource(
+            settings_cls,
+            env_file=REPO_ROOT / ".env",
+            env_file_encoding="utf-8",
+            env_prefix="ORGANIZZE_",
+        )
+        return (
+            init_settings,
+            env_settings,
+            legacy_env,
+            dotenv_settings,
+            legacy_dotenv,
+            file_secret_settings,
+        )
 
     @field_validator("cors_origins", mode="before")
     @classmethod
@@ -61,12 +94,12 @@ class Settings(BaseSettings):
             if raw.startswith("["):
                 parsed = json.loads(raw)
                 if not isinstance(parsed, list):
-                    raise ValueError("ORGANIZZE_CORS_ORIGINS JSON deve ser uma lista.")
+                    raise ValueError("FLOWFI_CORS_ORIGINS JSON deve ser uma lista.")
                 return [str(item).strip() for item in parsed if str(item).strip()]
             return [item.strip() for item in raw.split(",") if item.strip()]
         if isinstance(value, (list, tuple, set)):
             return [str(item).strip() for item in value if str(item).strip()]
-        raise ValueError("Formato inválido para ORGANIZZE_CORS_ORIGINS.")
+        raise ValueError("Formato inválido para FLOWFI_CORS_ORIGINS.")
 
     @property
     def is_auth_enabled(self) -> bool:
@@ -95,7 +128,7 @@ class Settings(BaseSettings):
         secret = (self.secret_key or "").strip()
         if len(secret) < 32:
             raise RuntimeError(
-                "Configuração inválida para modo autenticado: defina ORGANIZZE_SECRET_KEY "
+                "Configuração inválida para modo autenticado: defina FLOWFI_SECRET_KEY "
                 "com pelo menos 32 caracteres aleatórios."
             )
 
@@ -103,12 +136,12 @@ class Settings(BaseSettings):
         has_plain = bool((self.admin_password or "").strip())
         if not (has_hash or has_plain):
             raise RuntimeError(
-                "Configuração inválida para modo autenticado: defina ORGANIZZE_ADMIN_PASSWORD_HASH "
-                "ou ORGANIZZE_ADMIN_PASSWORD no ambiente."
+                "Configuração inválida para modo autenticado: defina FLOWFI_ADMIN_PASSWORD_HASH "
+                "ou FLOWFI_ADMIN_PASSWORD no ambiente."
             )
 
         if not self.admin_username.strip():
-            raise RuntimeError("ORGANIZZE_ADMIN_USERNAME não pode estar vazio.")
+            raise RuntimeError("FLOWFI_ADMIN_USERNAME não pode estar vazio.")
 
     def ensure_directories(self) -> None:
         """Garante a existência das pastas locais de banco e backups."""
