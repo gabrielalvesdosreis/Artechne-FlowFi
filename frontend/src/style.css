@@ -184,6 +184,11 @@
   transform: translateX(12px);
 }
 
+.no-native-password-reveal::-ms-reveal,
+.no-native-password-reveal::-ms-clear {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

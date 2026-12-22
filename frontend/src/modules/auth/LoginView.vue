@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Lock } from '@lucide/vue'
+import { Eye, EyeOff, Lock } from '@lucide/vue'
 import { ref } from 'vue'
 import ArtechneLogo from '@/shared/components/ArtechneLogo.vue'
 import { useAuthStore } from './authStore'
@@ -7,6 +7,7 @@ import { useAuthStore } from './authStore'
 const authStore = useAuthStore()
 const username = ref('')
 const password = ref('')
+const showPassword = ref(false)
 
 async function submit() {
   if (!username.value.trim() || !password.value) return
@@ -63,15 +64,28 @@ async function submit() {
           <label for="login-pass" class="block text-xs font-semibold text-[#12151C]">
             Senha
           </label>
-          <input
-            id="login-pass"
-            v-model="password"
-            type="password"
-            autocomplete="current-password"
-            required
-            placeholder="••••••••••••"
-            class="mt-1.5 w-full rounded-lg border border-[#DFE3EA] bg-white px-3 py-2 text-base text-[#12151C] placeholder-[#7B8292] focus:border-[#1C3294] focus:outline-none sm:text-sm"
-          />
+          <div class="relative mt-1.5">
+            <input
+              id="login-pass"
+              v-model="password"
+              :type="showPassword ? 'text' : 'password'"
+              autocomplete="current-password"
+              required
+              placeholder="••••••••••••"
+              class="no-native-password-reveal w-full rounded-lg border border-[#DFE3EA] bg-white py-2 pr-10 pl-3 text-base text-[#12151C] placeholder-[#7B8292] focus:border-[#1C3294] focus:outline-none sm:text-sm"
+            />
+            <button
+              type="button"
+              class="absolute inset-y-0 right-0 flex items-center rounded-r-lg px-3 text-[#596070] transition-colors hover:text-[#12151C] focus:outline-none focus-visible:text-[#1C3294] focus-visible:ring-2 focus-visible:ring-[#1C3294]/40"
+              :aria-label="showPassword ? 'Ocultar senha' : 'Mostrar senha'"
+              :aria-pressed="showPassword"
+              :title="showPassword ? 'Ocultar senha' : 'Mostrar senha'"
+              @click="showPassword = !showPassword"
+            >
+              <EyeOff v-if="showPassword" class="h-4 w-4" :stroke-width="1.8" />
+              <Eye v-else class="h-4 w-4" :stroke-width="1.8" />
+            </button>
+          </div>
         </div>
 
         <button
